@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>[ TENNIS // رفع خستگی نویسنده ] - نسخه صوتی</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink-bg:     #0a0a08;
+    --ink-deep:   #111110;
+    --ink-surface:#202020;
+    --ink-border: #333330;
+    --ink-bright: #555550;
+    --phosphor:   #e8e4d8;
+    --phosphor-dim:#a8a49a;
+    --phosphor-faint:#666660;
+    --phosphor-glow: rgba(232,228,216,0.12);
+    --green:      #e8e4d8;
+    --red:        #c44;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--ink-bg);
+    color: var(--phosphor);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  /* scanline overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 3px,
+      rgba(0,0,0,0.08) 3px,
+      rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+    z-index: 100;
+  }
+
+  /* noise grain */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.025'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 99;
+  }
+
+  #shell {
+    width: 420px;
+    border: 1px solid var(--ink-bright);
+    background: var(--ink-deep);
+    box-shadow: 0 0 40px rgba(0,0,0,0.8), 0 0 1px var(--ink-bright) inset;
+    position: relative;
+  }
+
+  /* ── title bar ── */
+  #titlebar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--ink-border);
+    background: var(--ink-surface);
+  }
+  #titlebar .ttl {
+    font-size: 0.7rem;
+    letter-spacing: 2px;
+    color: var(--phosphor-dim);
+    text-transform: uppercase;
+  }
+  #titlebar .score-box {
+    font-size: 0.68rem;
+    color: var(--phosphor-faint);
+    letter-spacing: 1px;
+  }
+  #titlebar .score-box span {
+    color: var(--phosphor);
+  }
+
+  /* ── canvas area ── */
+  #arena {
+    position: relative;
+    width: 100%;
+    background: var(--ink-bg);
+    line-height: 0;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    image-rendering: pixelated;
+  }
+
+  /* ── overlay screens ── */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(10,10,8,0.88);
+    gap: 16px;
+    transition: opacity 0.2s;
+  }
+  .overlay.hidden { display: none; }
+
+  .overlay-title {
+    font-size: 1.1rem;
+    letter-spacing: 4px;
+    color: var(--phosphor);
+    text-shadow: 0 0 12px var(--phosphor-dim);
+  }
+  .overlay-sub {
+    font-size: 0.65rem;
+    color: var(--phosphor-faint);
+    letter-spacing: 2px;
+    text-align: center;
+    line-height: 2;
+  }
+  .overlay-score {
+    font-size: 0.75rem;
+    color: var(--phosphor-dim);
+    letter-spacing: 2px;
+  }
+  .overlay-score b { color: var(--phosphor); font-weight: normal; }
+
+  .speed-select {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .speed-label {
+    font-size: 0.55rem;
+    color: var(--phosphor-faint);
+    letter-spacing: 3px;
+  }
+  .speed-options {
+    display: flex;
+    gap: 6px;
+  }
+  .speed-btn {
+    background: transparent;
+    border: 1px solid var(--ink-border);
+    color: var(--phosphor-faint);
+    padding: 4px 10px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.58rem;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: 0.12s;
+    text-transform: uppercase;
+  }
+  .speed-btn:hover { border-color: var(--ink-bright); color: var(--phosphor-dim); }
+  .speed-btn.active { border-color: var(--phosphor-dim); color: var(--phosphor); }
+
+  .btn-start {
+    margin-top: 4px;
+    background: transparent;
+    border: 1px solid var(--ink-bright);
+    color: var(--phosphor-dim);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 3px;
+    padding: 8px 28px;
+    cursor: pointer;
+    transition: 0.15s;
+    text-transform: uppercase;
+  }
+  .btn-start:hover {
+    border-color: var(--phosphor-dim);
+    color: var(--phosphor);
+    box-shadow: 0 0 10px var(--phosphor-glow);
+  }
+
+  /* ── status bar ── */
+  #statusbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 12px;
+    border-top: 1px solid var(--ink-border);
+    background: var(--ink-surface);
+  }
+  #statusbar .hint {
+    font-size: 0.6rem;
+    color: var(--phosphor-faint);
+    letter-spacing: 1.5px;
+  }
+  #statusbar .set-badge {
+    font-size: 0.6rem;
+    color: var(--phosphor-faint);
+    letter-spacing: 1px;
+  }
+  #statusbar .set-badge span { color: var(--phosphor-dim); }
+
+  /* ── mobile controls ── */
+  #dpad {
+    display: none;
+    padding: 10px 0 14px;
+    background: var(--ink-deep);
+    border-top: 1px solid var(--ink-border);
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    direction: ltr;
+  }
+  #dpad .row { display: flex; gap: 4px; }
+  .dpad-btn {
+    width: 44px; height: 44px;
+    background: var(--ink-surface);
+    border: 1px solid var(--ink-border);
+    color: var(--phosphor-dim);
+    font-size: 1.1rem;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: 0.1s;
+  }
+  .dpad-btn:active {
+    background: var(--ink-bright);
+    color: var(--phosphor);
+  }
+
+  @media (max-width: 480px) {
+    #shell { width: 100vw; border-left: none; border-right: none; }
+    #dpad { display: flex; }
+  }
+  @media (hover: none) {
+    #dpad { display: flex; }
+  }
+</style>
+<style>.back-to-launcher{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;background:transparent;border:1px solid var(--ink-border);color:var(--phosphor-dim);font-family:inherit;font-size:0.62rem;letter-spacing:2px;text-transform:uppercase;cursor:pointer;text-decoration:none;transition:all 0.2s;}.back-to-launcher:hover{border-color:var(--phosphor);color:var(--phosphor);background:rgba(255,255,255,0.05);}</style>
+</head>
+<body>
+
+<div id="shell">
+  <!-- title bar -->
+  <div id="titlebar">
+    <a class="back-to-launcher" onclick="window.location.href='GameLauncher_v2.html'">&#8592; LAUNCHER</a>
+    <div class="ttl">[ TENNIS // SYS ]</div>
+    <div class="score-box">
+      YOU <span id="scorePlayer">۰</span>
+      &nbsp;|&nbsp;
+      CPU <span id="scoreCpu">۰</span>
+    </div>
+  </div>
+
+  <!-- game arena -->
+  <div id="arena">
+    <canvas id="cv"></canvas>
+
+    <!-- start screen -->
+    <div class="overlay" id="startScreen">
+      <div class="overlay-title">// TENNIS</div>
+      <div class="overlay-sub">
+        بازیکن: ▲ ▼ &nbsp;|&nbsp; حریف: CPU
+      </div>
+      <div class="speed-select">
+        <div class="speed-label">SPEED</div>
+        <div class="speed-options">
+          <button class="speed-btn" data-speed="slow">SLOW</button>
+          <button class="speed-btn active" data-speed="normal">NORM</button>
+          <button class="speed-btn" data-speed="fast">FAST</button>
+        </div>
+      </div>
+      <button class="btn-start" id="btnStart">[ START ]</button>
+      <div class="overlay-sub" style="font-size:0.58rem">
+        ↑ ↓ &nbsp;|&nbsp; WS &nbsp;|&nbsp; ESC = توقف
+      </div>
+    </div>
+
+    <!-- pause screen -->
+    <div class="overlay hidden" id="pauseScreen">
+      <div class="overlay-title">// PAUSED</div>
+      <div class="overlay-sub">Space یا ESC برای ادامه</div>
+    </div>
+
+    <!-- game over screen -->
+    <div class="overlay hidden" id="gameOverScreen">
+      <div class="overlay-title" id="goTitle">// TERMINATED</div>
+      <div class="overlay-score" id="goScore"></div>
+      <button class="btn-start" id="btnRestart">[ RESTART ]</button>
+    </div>
+  </div>
+
+  <!-- status bar -->
+  <div id="statusbar">
+    <div class="hint">ESC = توقف &nbsp;|&nbsp; SPACE = شروع</div>
+    <div class="set-badge">SET <span id="setDisp">۱</span></div>
+  </div>
+
+  <!-- mobile dpad (up/down only for tennis) -->
+  <div id="dpad">
+    <div class="row">
+      <div style="width:44px;height:44px;"></div>
+      <button class="dpad-btn" data-dir="UP">▲</button>
+      <div style="width:44px;height:44px;"></div>
+    </div>
+    <div class="row">
+      <div style="width:44px;height:44px;"></div>
+      <button class="dpad-btn" data-dir="DOWN">▼</button>
+      <div style="width:44px;height:44px;"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+'use strict';
+
+/* ========== سیستم صوتی ========== */
+class SoundEngine {
+  constructor() {
+    this.audioCtx = null;
+    this.enabled = true;
+    this.initOnFirstUserInteraction();
+  }
+  
+  initOnFirstUserInteraction() {
+    const init = () => {
+      if (this.audioCtx) return;
+      try {
+        this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        this.audioCtx.resume();
+      } catch(e) { console.warn("Web Audio not supported"); this.enabled = false; }
+      document.removeEventListener('click', init);
+      document.removeEventListener('touchstart', init);
+      document.removeEventListener('keydown', init);
+    };
+    document.addEventListener('click', init);
+    document.addEventListener('touchstart', init);
+    document.addEventListener('keydown', init);
+  }
+  
+  ensureAudio() {
+    if (!this.enabled) return false;
+    if (!this.audioCtx) return false;
+    if (this.audioCtx.state === 'suspended') {
+      this.audioCtx.resume();
+    }
+    return true;
+  }
+  
+  playTone(frequency, duration, type = 'sine', volume = 0.2, fadeOut = true) {
+    if (!this.ensureAudio()) return;
+    try {
+      const now = this.audioCtx.currentTime;
+      const osc = this.audioCtx.createOscillator();
+      const gain = this.audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(this.audioCtx.destination);
+      osc.type = type;
+      osc.frequency.value = frequency;
+      gain.gain.value = volume;
+      osc.start();
+      if (fadeOut && duration > 0.03) {
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      } else {
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.linearRampToValueAtTime(0, now + duration);
+      }
+      osc.stop(now + duration);
+    } catch(e) {}
+  }
+  
+  playHit() {
+    // ضربه به راکت: صدای تیز و کوتاه
+    if (!this.ensureAudio()) return;
+    const now = this.audioCtx.currentTime;
+    try {
+      const osc = this.audioCtx.createOscillator();
+      const gain = this.audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(this.audioCtx.destination);
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(500, now);
+      osc.frequency.exponentialRampToValueAtTime(800, now + 0.05);
+      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.1);
+      osc.start();
+      osc.stop(now + 0.1);
+      
+      // هارمونیک زیرتر برای عمق صدا
+      const osc2 = this.audioCtx.createOscillator();
+      const gain2 = this.audioCtx.createGain();
+      osc2.connect(gain2);
+      gain2.connect(this.audioCtx.destination);
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(250, now);
+      osc2.frequency.exponentialRampToValueAtTime(350, now + 0.05);
+      gain2.gain.setValueAtTime(0.12, now);
+      gain2.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+      osc2.start();
+      osc2.stop(now + 0.09);
+    } catch(e) {}
+  }
+  
+  playWallHit() {
+    // برخورد به دیوار: صدای کوتاه و نرم
+    if (!this.ensureAudio()) return;
+    const now = this.audioCtx.currentTime;
+    try {
+      const osc = this.audioCtx.createOscillator();
+      const gain = this.audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(this.audioCtx.destination);
+      osc.type = 'sine';
+      osc.frequency.value = 320;
+      gain.gain.setValueAtTime(0.15, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+      osc.start();
+      osc.stop(now + 0.06);
+    } catch(e) {}
+  }
+  
+  playScore() {
+    // امتیاز: صدای بوق بلندتر
+    if (!this.ensureAudio()) return;
+    const now = this.audioCtx.currentTime;
+    try {
+      const osc = this.audioCtx.createOscillator();
+      const gain = this.audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(this.audioCtx.destination);
+      osc.type = 'square';
+      osc.frequency.value = 660;
+      gain.gain.setValueAtTime(0.3, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
+      osc.start();
+      osc.stop(now + 0.2);
+      
+      const osc2 = this.audioCtx.createOscillator();
+      const gain2 = this.audioCtx.createGain();
+      osc2.connect(gain2);
+      gain2.connect(this.audioCtx.destination);
+      osc2.type = 'triangle';
+      osc2.frequency.value = 880;
+      gain2.gain.setValueAtTime(0.2, now + 0.05);
+      gain2.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
+      osc2.start();
+      osc2.stop(now + 0.25);
+    } catch(e) {}
+  }
+  
+  playGameWin() {
+    // برد در بازی: ملودی پیروزی
+    if (!this.ensureAudio()) return;
+    const freqs = [523.25, 659.25, 783.99, 1046.5];
+    freqs.forEach((f, i) => {
+      setTimeout(() => this.playTone(f, 0.25, 'sine', 0.3), i * 120);
+    });
+  }
+  
+  playGameLose() {
+    // باخت: ملودی نزولی و غمگین
+    if (!this.ensureAudio()) return;
+    const freqs = [523.25, 493.88, 440, 392];
+    freqs.forEach((f, i) => {
+      setTimeout(() => this.playTone(f, 0.22, 'sine', 0.28), i * 130);
+    });
+  }
+  
+  playStart() {
+    // شروع بازی
+    this.playTone(440, 0.1, 'square', 0.25);
+    setTimeout(() => this.playTone(554.37, 0.12, 'square', 0.25), 100);
+    setTimeout(() => this.playTone(659.25, 0.15, 'square', 0.25), 200);
+  }
+  
+  playPause() {
+    this.playTone(392, 0.12, 'sine', 0.2);
+    setTimeout(() => this.playTone(349.23, 0.18, 'sine', 0.2), 100);
+  }
+  
+  playResume() {
+    this.playTone(349.23, 0.12, 'sine', 0.2);
+    setTimeout(() => this.playTone(392, 0.18, 'sine', 0.2), 100);
+  }
+  
+  playRally() {
+    // افزایش سرعت توپ (صدای کوتاه)
+    this.playTone(800 + Math.random() * 200, 0.04, 'triangle', 0.1);
+  }
+}
+
+const sound = new SoundEngine();
+
+// ── Colors ──
+const C = {
+  bg:         '#0a0a08',
+  grid:       '#141412',
+  net:        '#1e1e1c',
+  paddle:     '#e8e4d8',
+  paddleGlow: 'rgba(232,228,216,0.25)',
+  ball:       '#e8e4d8',
+  ballGlow:   'rgba(232,228,216,0.5)',
+  cpu:        '#a8a49a',
+  cpuGlow:    'rgba(168,164,154,0.2)',
+  trail:      'rgba(232,228,216,0.08)',
+  spark:      '#e8e4d8',
+};
+
+// ── Canvas setup ──
+const canvas = document.getElementById('cv');
+const ctx    = canvas.getContext('2d');
+const W = 420, H = 294;
+canvas.width  = W;
+canvas.height = H;
+
+// ── Speed presets ──
+const SPEED_MAP = {
+  slow:   { ball: 1.8, cpu: 1.3, player: 3.5 },
+  normal: { ball: 2.8, cpu: 1.8, player: 4.5 },
+  fast:   { ball: 4.2, cpu: 2.6, player: 5.5 },
+};
+let selectedSpeed = 'normal';
+
+// ── Game constants ──
+const PW = 6, PH = 52, PR = 14;
+const BW = 6, BH = 6;
+const WIN_SCORE = 7;
+const NET_W = 1, NET_GAP = 5;
+const CPU_REACT_ZONE = W * 0.55;
+
+// ── State ──
+let state = 'start';
+let pScore = 0, cScore = 0, setNum = 1;
+let keys = {};
+let ball, player, cpu, trail, sparks, lastTime;
+let rallyCount = 0;
+
+function toBig(n) {
+  return String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[+d]);
+}
+
+// ── Init objects ──
+function initObjects() {
+  player = { x: PR, y: H/2 - PH/2 };
+  cpu    = { x: W - PR - PW, y: H/2 - PH/2 };
+  resetBall(1);
+  trail  = [];
+  sparks = [];
+  rallyCount = 0;
+}
+
+function resetBall(dir) {
+  const angle = (Math.random() * 40 - 20) * Math.PI / 180;
+  const base  = SPEED_MAP[selectedSpeed].ball;
+  ball = {
+    x: W/2 - BW/2,
+    y: H/2 - BH/2,
+    vx: Math.cos(angle) * base * dir,
+    vy: Math.sin(angle) * base * (Math.random() < 0.5 ? 1 : -1),
+    speed: base,
+    glow: 0,
+  };
+}
+
+function scorePoint(dir) {
+  rallyCount = 0;
+  trail = [];
+  sparks = [];
+  sound.playScore(); // صدای امتیاز
+  const startX = dir === 1 ? player.x + PW + 2 : cpu.x - BW - 2;
+  const startY = dir === 1 ? player.y + PH/2 - BH/2 : cpu.y + PH/2 - BH/2;
+  const angle  = (Math.random() * 30 - 15) * Math.PI / 180;
+  const speed  = SPEED_MAP[selectedSpeed].ball;
+  ball = {
+    x: startX, y: startY,
+    vx: Math.cos(angle) * speed * dir,
+    vy: Math.sin(angle) * speed * (Math.random() < 0.5 ? 1 : -1),
+    speed: speed,
+    glow: 0.8,
+  };
+}
+
+function spawnSparks(x, y, vx) {
+  for (let i = 0; i < 6; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const s = Math.random() * 2 + 1;
+    sparks.push({ x, y,
+      vx: Math.cos(a) * s * (vx > 0 ? 1 : -1),
+      vy: Math.sin(a) * s,
+      life: 1,
+    });
+  }
+}
+
+// ── Update ──
+function update(dt) {
+  if (state !== 'running') return;
+
+  const pSpeed = SPEED_MAP[selectedSpeed].player;
+  if (keys['ArrowUp']   || keys['w'] || keys['up'])   player.y -= pSpeed;
+  if (keys['ArrowDown'] || keys['s'] || keys['down'])  player.y += pSpeed;
+  player.y = Math.max(0, Math.min(H - PH, player.y));
+
+  // CPU AI
+  if (ball.x > CPU_REACT_ZONE) {
+    const cpuCenter  = cpu.y + PH/2;
+    const ballCenter = ball.y + BH/2;
+    const diff  = ballCenter - cpuCenter;
+    const cpuBase = SPEED_MAP[selectedSpeed].cpu;
+    const speed = Math.min(Math.abs(diff), cpuBase + rallyCount * 0.05);
+    cpu.y += Math.sign(diff) * speed;
+  } else {
+    cpu.y += (H/2 - PH/2 - cpu.y) * 0.03;
+  }
+  cpu.y = Math.max(0, Math.min(H - PH, cpu.y));
+
+  // Trail
+  trail.push({ x: ball.x + BW/2, y: ball.y + BH/2, t: 1 });
+  if (trail.length > 12) trail.shift();
+  trail.forEach(t => t.t -= 0.08);
+
+  // Sparks
+  sparks = sparks.filter(s => s.life > 0);
+  sparks.forEach(s => { s.x += s.vx; s.y += s.vy; s.vy += 0.1; s.life -= 0.12; });
+
+  ball.glow = Math.max(0, ball.glow - 0.05);
+  ball.x += ball.vx;
+  ball.y += ball.vy;
+
+  // Wall bounce
+  if (ball.y <= 0)        { ball.y = 0;      ball.vy = Math.abs(ball.vy);  ball.glow = 0.6; sound.playWallHit(); }
+  if (ball.y + BH >= H)   { ball.y = H - BH; ball.vy = -Math.abs(ball.vy); ball.glow = 0.6; sound.playWallHit(); }
+
+  // Player paddle collision
+  if (ball.vx < 0 &&
+      ball.x <= player.x + PW && ball.x + BW >= player.x &&
+      ball.y + BH >= player.y  && ball.y <= player.y + PH) {
+    ball.x = player.x + PW;
+    const rel   = (ball.y + BH/2 - (player.y + PH/2)) / (PH/2);
+    const angle = rel * 55 * Math.PI / 180;
+    rallyCount++;
+    sound.playHit(); // صدای ضربه
+    if (rallyCount % 3 === 0 && rallyCount > 0) sound.playRally(); // هیجان بیشتر هر سه ضربه
+    const maxSpd = SPEED_MAP[selectedSpeed].ball * 2.5;
+    const spd = Math.min(ball.speed + 0.15, maxSpd);
+    ball.vx =  Math.cos(angle) * spd;
+    ball.vy =  Math.sin(angle) * spd;
+    ball.speed = spd;
+    ball.glow = 1;
+    spawnSparks(player.x + PW, ball.y + BH/2, 1);
+  }
+
+  // CPU paddle collision
+  if (ball.vx > 0 &&
+      ball.x + BW >= cpu.x && ball.x <= cpu.x + PW &&
+      ball.y + BH >= cpu.y  && ball.y <= cpu.y + PH) {
+    ball.x = cpu.x - BW;
+    const rel   = (ball.y + BH/2 - (cpu.y + PH/2)) / (PH/2);
+    const angle = rel * 55 * Math.PI / 180;
+    rallyCount++;
+    sound.playHit(); // صدای ضربه
+    if (rallyCount % 3 === 0 && rallyCount > 0) sound.playRally();
+    const maxSpd2 = SPEED_MAP[selectedSpeed].ball * 2.5;
+    const spd = Math.min(ball.speed + 0.15, maxSpd2);
+    ball.vx = -Math.cos(angle) * spd;
+    ball.vy =  Math.sin(angle) * spd;
+    ball.speed = spd;
+    ball.glow = 1;
+    spawnSparks(cpu.x, ball.y + BH/2, -1);
+  }
+
+  // Score: ball out left
+  if (ball.x + BW < 0) {
+    cScore++;
+    updateUI();
+    if (cScore >= WIN_SCORE) { endGame(false); return; }
+    scorePoint(1);
+  }
+  // Score: ball out right
+  if (ball.x > W) {
+    pScore++;
+    updateUI();
+    if (pScore >= WIN_SCORE) { endGame(true); return; }
+    scorePoint(-1);
+  }
+}
+
+// ── Draw ──
+function draw() {
+  ctx.fillStyle = C.bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Grid dots
+  ctx.fillStyle = C.grid;
+  for (let x = 20; x < W; x += 20)
+    for (let y = 20; y < H; y += 20)
+      ctx.fillRect(x, y, 1, 1);
+
+  // Net
+  ctx.fillStyle = C.net;
+  for (let y = 0; y < H; y += NET_GAP * 2)
+    ctx.fillRect(W/2 - NET_W/2, y, NET_W, NET_GAP);
+
+  // Trail
+  trail.forEach(t => {
+    const s = BW * t.t * 0.7;
+    ctx.globalAlpha = t.t * 0.5;
+    ctx.fillStyle = C.trail;
+    ctx.fillRect(t.x - s/2, t.y - s/2, s, s);
+  });
+  ctx.globalAlpha = 1;
+
+  // Sparks
+  sparks.forEach(s => {
+    ctx.globalAlpha = s.life * 0.8;
+    ctx.fillStyle = C.spark;
+    ctx.fillRect(s.x - 1, s.y - 1, 2, 2);
+  });
+  ctx.globalAlpha = 1;
+
+  if (state === 'running' || state === 'paused') {
+    // Player paddle
+    ctx.shadowColor = C.paddleGlow;
+    ctx.shadowBlur  = 8;
+    ctx.fillStyle   = C.paddle;
+    ctx.fillRect(player.x, player.y, PW, PH);
+    ctx.shadowBlur  = 0;
+
+    // CPU paddle
+    ctx.shadowColor = C.cpuGlow;
+    ctx.shadowBlur  = 6;
+    ctx.fillStyle   = C.cpu;
+    ctx.fillRect(cpu.x, cpu.y, PW, PH);
+    ctx.shadowBlur  = 0;
+
+    // Ball
+    if (ball.glow > 0) {
+      ctx.shadowColor = C.ballGlow;
+      ctx.shadowBlur  = 10 + ball.glow * 12;
+    }
+    ctx.fillStyle = C.ball;
+    ctx.fillRect(ball.x, ball.y, BW, BH);
+    ctx.shadowBlur = 0;
+  }
+
+  // Ghost score on court
+  ctx.font      = '600 56px "Share Tech Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(255,255,255,0.03)';
+  ctx.fillText(pScore, W * 0.27, H * 0.58);
+  ctx.fillText(cScore, W * 0.73, H * 0.58);
+}
+
+// ── Game loop ──
+let rafId, lastTs;
+function loop(ts) {
+  const dt = Math.min((ts - (lastTs || ts)) / 16.67, 3);
+  lastTs = ts;
+  update(dt);
+  draw();
+  if (state === 'running') rafId = requestAnimationFrame(loop);
+}
+
+function startLoop() {
+  if (rafId) cancelAnimationFrame(rafId);
+  lastTs = null;
+  rafId = requestAnimationFrame(loop);
+}
+
+// ── UI ──
+function updateUI() {
+  document.getElementById('scorePlayer').textContent = toBig(pScore);
+  document.getElementById('scoreCpu').textContent    = toBig(cScore);
+  document.getElementById('setDisp').textContent     = toBig(setNum);
+}
+
+function show(id) { document.getElementById(id).classList.remove('hidden'); }
+function hide(id) { document.getElementById(id).classList.add('hidden'); }
+
+// ── State transitions ──
+function startGame() {
+  pScore = 0; cScore = 0;
+  hide('startScreen'); hide('gameOverScreen'); hide('pauseScreen');
+  initObjects();
+  updateUI();
+  state = 'running';
+  sound.playStart(); // صدای شروع
+  startLoop();
+}
+
+function togglePause() {
+  if (state === 'running') {
+    state = 'paused';
+    cancelAnimationFrame(rafId);
+    draw();
+    show('pauseScreen');
+    sound.playPause();
+  } else if (state === 'paused') {
+    state = 'running';
+    hide('pauseScreen');
+    sound.playResume();
+    startLoop();
+  }
+}
+
+function endGame(playerWon) {
+  state = 'over';
+  cancelAnimationFrame(rafId);
+  draw();
+  if (playerWon) {
+    sound.playGameWin();
+  } else {
+    sound.playGameLose();
+  }
+  const best = parseInt(localStorage.getItem('tennis_best') || '0');
+  if (pScore > best) localStorage.setItem('tennis_best', pScore);
+  document.getElementById('goTitle').textContent = playerWon ? '// YOU WIN' : '// TERMINATED';
+  document.getElementById('goScore').innerHTML =
+    'YOU <b>' + toBig(pScore) + '</b>  ·  CPU <b>' + toBig(cScore) + '</b>';
+  show('gameOverScreen');
+}
+
+// ── Input ──
+document.addEventListener('keydown', e => {
+  keys[e.key] = true;
+  if (e.key === ' ') {
+    e.preventDefault();
+    if (state === 'start') return startGame();
+    if (state === 'running' || state === 'paused') return togglePause();
+  }
+  if (e.key === 'Escape') {
+    if (state === 'running' || state === 'paused') return togglePause();
+  }
+  if (['ArrowUp','ArrowDown'].includes(e.key)) e.preventDefault();
+});
+document.addEventListener('keyup', e => { keys[e.key] = false; });
+
+document.getElementById('btnStart').addEventListener('click', startGame);
+document.getElementById('btnRestart').addEventListener('click', startGame);
+
+// Speed selector
+document.querySelectorAll('.speed-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedSpeed = btn.dataset.speed;
+  });
+});
+
+// Dpad
+document.querySelectorAll('.dpad-btn').forEach(btn => {
+  const handler = () => {
+    if (state === 'start') { startGame(); return; }
+    if (state !== 'running') return;
+    if (btn.dataset.dir === 'UP')   keys['up']   = true;
+    if (btn.dataset.dir === 'DOWN') keys['down'] = true;
+  };
+  const release = () => {
+    keys['up'] = false;
+    keys['down'] = false;
+  };
+  btn.addEventListener('touchstart', e => { e.preventDefault(); handler(); }, { passive: false });
+  btn.addEventListener('touchend',   e => { e.preventDefault(); release(); }, { passive: false });
+  btn.addEventListener('mousedown',  handler);
+  btn.addEventListener('mouseup',    release);
+  btn.addEventListener('mouseleave', release);
+});
+
+// ── Init ──
+updateUI();
+initObjects();
+draw();
+
+})();
+</script>
+</body>
+</html>

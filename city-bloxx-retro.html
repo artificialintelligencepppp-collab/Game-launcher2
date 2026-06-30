@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>[ CITY BLOXX // سازه‌ی آهنین ]</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink-bg:      #0a0a08;
+    --ink-deep:    #111110;
+    --ink-surface: #202020;
+    --ink-border:  #333330;
+    --ink-bright:  #555550;
+    --phosphor:    #e8e4d8;
+    --phosphor-dim:#a8a49a;
+    --phosphor-faint:#666660;
+    --phosphor-glow: rgba(232,228,216,0.12);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--ink-bg);
+    color: var(--phosphor);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      to bottom, transparent 0px, transparent 3px,
+      rgba(0,0,0,0.08) 3px, rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none; z-index: 100;
+  }
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.025'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 99;
+  }
+  #shell {
+    width: 420px;
+    border: 1px solid var(--ink-bright);
+    background: var(--ink-deep);
+    box-shadow: 0 0 40px rgba(0,0,0,0.8), 0 0 1px var(--ink-bright) inset;
+  }
+  #titlebar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--ink-border);
+    background: var(--ink-surface);
+  }
+  #titlebar .ttl { font-size: 0.7rem; letter-spacing: 2px; color: var(--phosphor-dim); text-transform: uppercase; }
+  #titlebar .score-box { font-size: 0.68rem; color: var(--phosphor-faint); letter-spacing: 1px; }
+  #titlebar .score-box span { color: var(--phosphor); }
+  #arena { position: relative; width: 100%; background: var(--ink-bg); line-height: 0; }
+  canvas { display: block; width: 100%; image-rendering: pixelated; }
+  .overlay {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(10,10,8,0.88); gap: 14px;
+  }
+  .overlay.hidden { display: none; }
+  .overlay-title { font-size: 1.1rem; letter-spacing: 4px; color: var(--phosphor); text-shadow: 0 0 12px var(--phosphor-dim); }
+  .overlay-sub { font-size: 0.62rem; color: var(--phosphor-faint); letter-spacing: 2px; text-align: center; line-height: 2; }
+  .overlay-score { font-size: 0.72rem; color: var(--phosphor-dim); letter-spacing: 2px; text-align: center; line-height: 2; }
+  .overlay-score b { color: var(--phosphor); font-weight: normal; }
+  .btn-start {
+    background: transparent; border: 1px solid var(--ink-bright);
+    color: var(--phosphor-dim); font-family: 'Share Tech Mono', monospace;
+    font-size: 0.72rem; letter-spacing: 3px; padding: 8px 28px;
+    cursor: pointer; transition: 0.15s; text-transform: uppercase;
+  }
+  .btn-start:hover { border-color: var(--phosphor-dim); color: var(--phosphor); box-shadow: 0 0 10px var(--phosphor-glow); }
+  #statusbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 12px; border-top: 1px solid var(--ink-border); background: var(--ink-surface);
+  }
+  #statusbar .hint { font-size: 0.6rem; color: var(--phosphor-faint); letter-spacing: 1.5px; }
+  #statusbar .floor-display { font-size: 0.6rem; color: var(--phosphor-faint); letter-spacing: 1px; }
+  #statusbar .floor-display span { color: var(--phosphor-dim); }
+  #mobile-controls {
+    display: none; flex-direction: row; align-items: center; justify-content: center;
+    padding: 12px 16px 16px; background: var(--ink-deep); border-top: 1px solid var(--ink-border); direction: ltr;
+  }
+  .drop-btn {
+    width: 140px; height: 52px; background: var(--ink-surface);
+    border: 1px solid var(--ink-bright); color: var(--phosphor-dim);
+    font-family: 'Share Tech Mono', monospace; font-size: 0.72rem; letter-spacing: 3px;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    user-select: none; -webkit-tap-highlight-color: transparent; transition: 0.1s;
+  }
+  .drop-btn:active { background: var(--ink-bright); color: var(--phosphor); box-shadow: 0 0 8px var(--phosphor-glow); }
+  @media (max-width: 480px) {
+    #shell { width: 100vw; border-left: none; border-right: none; }
+    #mobile-controls { display: flex; }
+  }
+  @media (hover: none) { #mobile-controls { display: flex; } }
+</style>
+<style>.back-to-launcher{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;background:transparent;border:1px solid var(--ink-border);color:var(--phosphor-dim);font-family:inherit;font-size:0.62rem;letter-spacing:2px;text-transform:uppercase;cursor:pointer;text-decoration:none;transition:all 0.2s;}.back-to-launcher:hover{border-color:var(--phosphor);color:var(--phosphor);background:rgba(255,255,255,0.05);}</style>
+</head>
+<body>
+<div id="shell">
+  <div id="titlebar">
+    <a class="back-to-launcher" onclick="window.location.href='GameLauncher_v2.html'">&#8592; LAUNCHER</a>
+    <div class="ttl">[ CITY BLOXX // SYS ]</div>
+    <div class="score-box">SCORE <span id="scoreDisp">0</span> &nbsp;|&nbsp; BEST <span id="bestDisp">0</span></div>
+  </div>
+  <div id="arena">
+    <canvas id="cv"></canvas>
+    <div class="overlay" id="startScreen">
+      <div class="overlay-title">// CITY BLOXX</div>
+      <div class="overlay-sub">بلوک رو در لحظه‌ی مناسب رها کن<br><b style="color:var(--phosphor-dim)">Space</b> یا کلیک برای رها کردن</div>
+      <button class="btn-start" id="btnStart">[ START ]</button>
+      <div class="overlay-sub" style="font-size:0.55rem">PERFECT = بدون کاهش عرض &nbsp;|&nbsp; خطا = بازی تموم</div>
+    </div>
+    <div class="overlay hidden" id="gameOverScreen">
+      <div class="overlay-title">// COLLAPSE</div>
+      <div class="overlay-score" id="goScore"></div>
+      <button class="btn-start" id="btnRestart">[ RESTART ]</button>
+    </div>
+  </div>
+  <div id="statusbar">
+    <div class="hint">Space / کلیک = رها کن</div>
+    <div class="floor-display">FLOOR <span id="floorDisp">0</span></div>
+  </div>
+  <div id="mobile-controls">
+    <button class="drop-btn" id="dropBtn">[ DROP ]</button>
+  </div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  // ══ صدا ══
+  class SoundEngine {
+    constructor() {
+      this.ctx = null; this.enabled = true;
+      const init = () => {
+        if (this.ctx) return;
+        try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); this.ctx.resume(); }
+        catch(e) { this.enabled = false; }
+        document.removeEventListener('click', init);
+        document.removeEventListener('keydown', init);
+      };
+      document.addEventListener('click', init);
+      document.addEventListener('keydown', init);
+    }
+    tone(freq, dur, type='square', vol=0.15) {
+      if (!this.enabled || !this.ctx) return;
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      try {
+        const now = this.ctx.currentTime;
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.connect(g); g.connect(this.ctx.destination);
+        o.type = type; o.frequency.value = freq; g.gain.value = vol;
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        o.start(); o.stop(now + dur);
+      } catch(e) {}
+    }
+    playDrop()     { this.tone(320, 0.06, 'square', 0.18); setTimeout(() => this.tone(180, 0.1, 'sine', 0.13), 40); }
+    playPerfect()  { [880,1100,1320].forEach((f,i) => setTimeout(() => this.tone(f, 0.12, 'sine', 0.15), i * 80)); }
+    playSlice()    { this.tone(440, 0.08, 'triangle', 0.14); setTimeout(() => this.tone(280, 0.12, 'triangle', 0.1), 50); }
+    playCollapse() { this.tone(200,0.08,'sawtooth',0.22); setTimeout(()=>this.tone(120,0.15,'sawtooth',0.18),60); setTimeout(()=>this.tone(60,0.3,'sine',0.28),120); }
+    playLevelUp()  { [523,659,784,1047].forEach((f,i) => setTimeout(() => this.tone(f, 0.12, 'sine', 0.15), i * 80)); }
+  }
+
+  const sound = new SoundEngine();
+
+  // ══ کانواس ══
+  const cv  = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  const CW  = 420, CH = 480;
+  cv.width  = CW; cv.height = CH;
+
+  // ══ رنگ‌ها ══
+  const C = {
+    bg:        '#0a0a08',
+    grid:      '#131311',
+    ph:        '#e8e4d8',
+    phDim:     '#a8a49a',
+    phFaint:   '#666660',
+    phGlow:    'rgba(232,228,216,0.35)',
+    accent:    '#44aaff',
+    accentGlow:'rgba(68,170,255,0.5)',
+    gold:      '#ffd700',
+    goldGlow:  'rgba(255,215,0,0.6)',
+    red:       '#cc4444',
+    wire:      '#3a3a38',
+    blocks:    ['#e8e4d8','#c4c0b4','#a0a09a','#808078','#606058'],
+  };
+
+  // ══ متغیرها ══
+  let state = 'start';
+  let score = 0, best = parseInt(localStorage.getItem('cb_best')||'0');
+  let level = 1, floor = 0, frameCount = 0, flashFrames = 0, streak = 0;
+  let building = [], particles = [];
+  let camY = 0, camYTarget = 0;
+  const BH = 28, GROUND = CH - 30, CRANE_Y = 48;
+
+  let sw = { x:0, width:0, dir:1, speed:2.8, dropping:false, dropY:0, dropSpeed:9 };
+
+  // ══ init ══
+  function initGame() {
+    score=0; level=1; floor=0; streak=0; particles=[];
+    camY=0; camYTarget=0; building=[];
+    const fw=200, fx=(CW-fw)/2;
+    building.push({x:fx, width:fw});
+    floor=1; spawnSwinger(); updateUI();
+  }
+
+  function spawnSwinger() {
+    const top = building[building.length-1];
+    sw.width = top.width;
+    sw.dir   = Math.random()<0.5?1:-1;
+    sw.x     = sw.dir>0 ? -sw.width-10 : CW+10;
+    sw.dropping = false;
+    sw.speed = 2.8 + level*0.55;
+  }
+
+  function absLandY() { return GROUND - building.length * BH; }
+
+  // ══ drop ══
+  function dropBlock() {
+    if (sw.dropping || state!=='running') return;
+    sw.dropping = true;
+    sw.dropY = CRANE_Y + 30 - camY;
+    sound.playDrop();
+  }
+
+  // ══ resolve ══
+  function resolveLanding() {
+    const top = building[building.length-1];
+    const sl=sw.x, sr=sw.x+sw.width, tl=top.x, tr=top.x+top.width;
+    const il=Math.max(sl,tl), ir=Math.min(sr,tr), overlap=ir-il;
+
+    if (overlap<=6) {
+      spawnDebris(sw.x, absLandY(), sw.width, 18);
+      sound.playCollapse(); flashFrames=18; endGame(); return;
+    }
+
+    const perfect = Math.abs(overlap-top.width)<=4;
+    let newX=il, newW=overlap;
+
+    if (perfect) {
+      newX=top.x; newW=top.width; streak++;
+      score += 20*level*(streak>2?2:1);
+      sound.playPerfect(); flashFrames=8;
+      spawnParticles(newX+newW/2, absLandY(), 14, 'gold');
+    } else {
+      streak=0; score+=10*level;
+      sound.playSlice(); flashFrames=4;
+      if (sl<tl) spawnDebris(sl, absLandY(), tl-sl, 7);
+      else       spawnDebris(tr, absLandY(), sr-tr, 7);
+      spawnParticles(newX+newW/2, absLandY(), 7, 'dust');
+    }
+
+    building.push({x:newX, width:newW});
+    floor = building.length;
+    if (score>best) { best=score; localStorage.setItem('cb_best',best); }
+    if (floor%5===0) { level++; sound.playLevelUp(); }
+    updateCam(); updateUI(); spawnSwinger();
+  }
+
+  function updateCam() {
+    const buildH = building.length*BH;
+    const vis    = CH - CRANE_Y - 60;
+    camYTarget   = Math.max(0, buildH-vis);
+  }
+
+  // ══ particles ══
+  function spawnParticles(cx,cy,n,type) {
+    for(let i=0;i<n;i++) particles.push({
+      x:cx+(Math.random()-.5)*30, y:cy,
+      vx:(Math.random()-.5)*5, vy:-Math.random()*4-1,
+      life:1, decay:.025+Math.random()*.02,
+      size:type==='gold'?3:2, type, grav:.12
+    });
+  }
+  function spawnDebris(bx,by,bw,n) {
+    for(let i=0;i<n;i++) particles.push({
+      x:bx+Math.random()*bw, y:by+Math.random()*BH,
+      vx:(Math.random()-.5)*4, vy:-Math.random()*3,
+      life:1, decay:.018, size:4+Math.random()*5, type:'debris', grav:.28
+    });
+  }
+
+  function updateUI() {
+    document.getElementById('scoreDisp').textContent = score;
+    document.getElementById('bestDisp').textContent  = best;
+    document.getElementById('floorDisp').textContent = floor;
+  }
+  function endGame() {
+    state='over';
+    document.getElementById('goScore').innerHTML =
+      `SCORE &nbsp;<b>${score}</b><br>FLOOR &nbsp;<b>${floor}</b> &nbsp; BEST &nbsp;<b>${best}</b>`;
+    document.getElementById('gameOverScreen').classList.remove('hidden');
+  }
+
+  // ══ step ══
+  let loopTimer=null;
+  function step() {
+    frameCount++;
+    if (state!=='running') { draw(); return; }
+
+    camY += (camYTarget-camY)*0.1;
+
+    if (!sw.dropping) {
+      sw.x += sw.dir*sw.speed;
+      if (sw.x+sw.width>CW+15) sw.dir=-1;
+      if (sw.x<-15) sw.dir=1;
+    } else {
+      sw.dropY += sw.dropSpeed;
+      const targetScreenY = absLandY()-camY;
+      if (sw.dropY+camY >= absLandY()) {
+        sw.dropping=false; resolveLanding(); return;
+      }
+    }
+
+    particles.forEach(p=>{
+      p.x+=p.vx; p.y+=p.vy;
+      p.vy+=p.grav; p.life-=p.decay;
+    });
+    particles=particles.filter(p=>p.life>0);
+    draw();
+  }
+
+  // ══ draw ══
+  function draw() {
+    ctx.fillStyle=C.bg; ctx.fillRect(0,0,CW,CH);
+
+    // گرید
+    ctx.fillStyle=C.grid;
+    for(let x=20;x<CW;x+=20) for(let y=20;y<CH;y+=20) ctx.fillRect(x,y,1,1);
+
+    ctx.save();
+    ctx.translate(0, camY);
+
+    // زمین
+    ctx.fillStyle=C.phFaint;
+    ctx.fillRect(0, GROUND+BH, CW, 2);
+    ctx.fillStyle=C.grid;
+    for(let i=0;i<CW;i+=8) ctx.fillRect(i, GROUND+BH+2, 3, 2);
+
+    // ساختمان
+    building.forEach((blk,i)=>{
+      drawBlock(blk.x, GROUND-i*BH, blk.width, BH, i);
+    });
+
+    // سیم
+    const sCX = sw.x+sw.width/2;
+    const sBlockY = sw.dropping ? sw.dropY+camY : absLandY()-BH*2.2;
+    ctx.strokeStyle=C.wire; ctx.lineWidth=1;
+    ctx.setLineDash([3,3]);
+    ctx.beginPath();
+    ctx.moveTo(sCX, CRANE_Y-camY);
+    ctx.lineTo(sCX, sBlockY);
+    ctx.stroke(); ctx.setLineDash([]);
+
+    // بازوی جرثقیل
+    ctx.fillStyle=C.phFaint;
+    ctx.fillRect(sCX-50, CRANE_Y-camY-4, 100, 4);
+    ctx.fillRect(sCX-2,  CRANE_Y-camY-20, 4, 22);
+
+    // بلوک جرثقیل
+    drawSwingerBlock(sw.x, sBlockY, sw.width, BH);
+
+    // خط تراز
+    if (!sw.dropping) {
+      ctx.strokeStyle='rgba(232,228,216,0.05)';
+      ctx.lineWidth=1; ctx.setLineDash([6,4]);
+      ctx.beginPath();
+      ctx.moveTo(0, absLandY()); ctx.lineTo(CW, absLandY());
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+
+    // ذرات
+    particles.forEach(p=>{
+      ctx.globalAlpha=p.life;
+      if (p.type==='gold') {
+        ctx.shadowColor=C.goldGlow; ctx.shadowBlur=6;
+        ctx.fillStyle=C.gold;
+        ctx.fillRect(p.x-p.size/2, p.y-p.size/2, p.size, p.size);
+        ctx.shadowBlur=0;
+      } else if (p.type==='debris') {
+        ctx.fillStyle=C.phFaint;
+        ctx.fillRect(p.x, p.y, p.size, p.size);
+      } else {
+        ctx.fillStyle=C.phFaint;
+        ctx.fillRect(p.x-1, p.y-1, 3, 3);
+      }
+      ctx.globalAlpha=1;
+    });
+
+    ctx.restore();
+
+    // HUD
+    drawHUD();
+
+    if (flashFrames>0) {
+      ctx.fillStyle=`rgba(232,228,216,${(flashFrames/18)*0.1})`;
+      ctx.fillRect(0,0,CW,CH); flashFrames--;
+    }
+  }
+
+  function drawBlock(x,y,w,h,idx) {
+    const col = C.blocks[Math.min(idx, C.blocks.length-1)];
+    ctx.fillStyle='rgba(0,0,0,0.4)'; ctx.fillRect(x+3,y+3,w,h);
+    ctx.fillStyle=col; ctx.fillRect(x,y,w,h);
+    ctx.fillStyle='rgba(255,255,255,0.1)';
+    ctx.fillRect(x,y,w,2); ctx.fillRect(x,y,2,h);
+    if (w>24 && idx>0) {
+      const wW=6,wH=8,gap=5;
+      for(let wx=x+7; wx+wW<x+w-5; wx+=wW+gap) {
+        const wy=y+h/2-wH/2;
+        const lit=((wx*3+idx*7)%13>5);
+        ctx.fillStyle=lit?'rgba(232,228,216,0.45)':'rgba(0,0,0,0.55)';
+        ctx.fillRect(wx,wy,wW,wH);
+      }
+    }
+    ctx.fillStyle='rgba(0,0,0,0.45)'; ctx.fillRect(x,y+h-2,w,2);
+  }
+
+  function drawSwingerBlock(x,y,w,h) {
+    ctx.shadowColor=C.accentGlow; ctx.shadowBlur=14;
+    ctx.fillStyle=C.accent; ctx.fillRect(x,y,w,h);
+    ctx.shadowBlur=0;
+    ctx.fillStyle='rgba(255,255,255,0.18)';
+    ctx.fillRect(x,y,w,2); ctx.fillRect(x,y,2,h);
+    ctx.fillStyle='rgba(0,0,0,0.22)';
+    ctx.fillRect(x,y+h-2,w,2); ctx.fillRect(x+w-2,y,2,h);
+    if (w>40) {
+      ctx.fillStyle='rgba(10,10,8,0.65)';
+      ctx.font='8px "Share Tech Mono",monospace';
+      ctx.textAlign='center';
+      ctx.fillText('[ DROP ]', x+w/2, y+h/2+3);
+    }
+  }
+
+  function drawHUD() {
+    ctx.font='10px "Share Tech Mono",monospace';
+    ctx.fillStyle=C.phFaint; ctx.textAlign='left';
+    ctx.fillText(`FL.${String(building.length).padStart(3,'0')}`, 8, CH-8);
+    ctx.textAlign='center';
+    ctx.fillText(`LV.${level}`, CW/2, CH-8);
+    if (streak>=2) {
+      ctx.fillStyle=C.gold; ctx.shadowColor=C.goldGlow; ctx.shadowBlur=8;
+      ctx.textAlign='right';
+      ctx.fillText(`★ STREAK ×${streak}`, CW-8, CH-8);
+      ctx.shadowBlur=0;
+    }
+    // speed bar
+    const bW=50, bX=CW/2-bW/2, bY=8;
+    ctx.fillStyle=C.grid; ctx.fillRect(bX,bY,bW,3);
+    const fill=Math.min(1,(sw.speed-2.8)/9);
+    ctx.fillStyle=fill>0.75?'rgba(204,68,68,0.7)':'rgba(68,170,255,0.5)';
+    ctx.fillRect(bX,bY,bW*fill,3);
+  }
+
+  // ══ input ══
+  function tryDrop() {
+    if (state==='start') { startGame(); return; }
+    if (state==='running') dropBlock();
+  }
+  document.addEventListener('keydown', e=>{
+    if (e.key===' '||e.key==='ArrowDown') { e.preventDefault(); tryDrop(); }
+  });
+  cv.addEventListener('click', tryDrop);
+  document.getElementById('dropBtn').addEventListener('click', tryDrop);
+  document.getElementById('dropBtn').addEventListener('touchstart', e=>{ e.preventDefault(); tryDrop(); },{passive:false});
+  document.getElementById('btnStart').addEventListener('click', startGame);
+  document.getElementById('btnRestart').addEventListener('click', startGame);
+
+  function startGame() {
+    ['startScreen','gameOverScreen'].forEach(id=>document.getElementById(id).classList.add('hidden'));
+    initGame(); state='running';
+    if (loopTimer) clearInterval(loopTimer);
+    loopTimer=setInterval(step,33);
+    draw();
+  }
+
+  // boot
+  updateUI(); initGame(); draw();
+  const idle=setInterval(()=>{ if(state==='start'){frameCount++;draw();}else clearInterval(idle); },33);
+})();
+</script>
+</body>
+</html>

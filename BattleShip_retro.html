@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>BATTLESHIP // FLEET COMMANDER</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink-bg:          #0a0a08;
+      --ink-deep:        #111110;
+      --ink-surface:     #202020;
+      --ink-border:      #333330;
+      --ink-bright:      #555550;
+      --phosphor:        #e8e4d8;
+      --phosphor-dim:    #a8a49a;
+      --phosphor-faint:  #666660;
+      --phosphor-glow:   rgba(232,228,216,0.12);
+      --red:             #c44;
+      --red-dim:         #7a2a2a;
+    }
+
+    * {
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+      margin: 0; padding: 0;
+    }
+
+    body {
+      background: var(--ink-bg);
+      color: var(--phosphor);
+      font-family: 'Share Tech Mono', monospace;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 12px;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        transparent 0px, transparent 3px,
+        rgba(0,0,0,0.08) 3px, rgba(0,0,0,0.08) 4px
+      );
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.025'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 99;
+    }
+
+    .retro-console {
+      background: var(--ink-deep);
+      border: 1px solid var(--ink-bright);
+      padding: 0;
+      box-shadow: 0 0 40px rgba(0,0,0,0.8), 0 0 1px var(--ink-bright) inset;
+      position: relative;
+      width: 100%;
+      max-width: 550px;
+      margin: auto;
+    }
+
+    @keyframes flicker {
+      0%   { opacity: 0.99; }
+      98%  { opacity: 1; }
+      100% { opacity: 0.95; }
+    }
+    .game-container { animation: flicker 2.5s infinite; }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--ink-border);
+      background: var(--ink-surface);
+    }
+    .title-area { flex: 1; }
+    h1 {
+      font-size: 0.7rem;
+      letter-spacing: 2px;
+      color: var(--phosphor-dim);
+      text-transform: uppercase;
+      text-shadow: none;
+    }
+    .sub {
+      font-size: 0.58rem;
+      color: var(--phosphor-faint);
+      letter-spacing: 1px;
+    }
+
+    .mini-map {
+      background: var(--ink-bg);
+      border: 1px solid var(--ink-border);
+      padding: 3px;
+      transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+      transform-origin: top right;
+    }
+    .mini-title {
+      font-size: 0.45rem;
+      text-align: center;
+      color: var(--phosphor-faint);
+      margin-bottom: 2px;
+      letter-spacing: 1px;
+    }
+    .mini-board {
+      display: grid;
+      grid-template-columns: repeat(10, 5px);
+      grid-template-rows: repeat(10, 5px);
+      gap: 0.5px;
+    }
+    .mini-cell {
+      background-color: var(--ink-deep);
+      border: 0.3px solid var(--ink-border);
+    }
+    .mini-cell.ship  { background-color: var(--phosphor-faint); }
+    .mini-cell.hit   { background-color: var(--red); }
+    .mini-cell.miss  { background-color: #1e1e1c; }
+
+    .placement-overlay {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: var(--ink-bg);
+      z-index: 100;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+      transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .placement-overlay.minimized {
+      transform: scale(0.12) translate(340px, -280px);
+      opacity: 1;
+      pointer-events: none;
+      background: transparent;
+    }
+
+    .placement-panel {
+      background: var(--ink-deep);
+      border: 1px solid var(--ink-bright);
+      padding: 16px;
+      max-width: 600px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 0 40px rgba(0,0,0,0.8), 0 0 1px var(--ink-bright) inset;
+    }
+
+    .placement-title {
+      text-align: center;
+      color: var(--phosphor);
+      font-size: 0.8rem;
+      letter-spacing: 4px;
+      margin-bottom: 16px;
+      text-shadow: 0 0 12px var(--phosphor-dim);
+    }
+
+    .ships-queue {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+      padding: 8px;
+      background: var(--ink-bg);
+      border: 1px solid var(--ink-border);
+    }
+
+    .ship-token {
+      background: transparent;
+      border: 1px solid var(--ink-bright);
+      padding: 6px 12px;
+      font-size: 0.6rem;
+      color: var(--phosphor-dim);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.1s;
+      min-width: 65px;
+      letter-spacing: 1px;
+    }
+    .ship-token.active {
+      border-color: var(--phosphor);
+      color: var(--phosphor);
+      box-shadow: 0 0 10px var(--phosphor-glow);
+    }
+    .ship-token.placed {
+      opacity: 0.3;
+      text-decoration: line-through;
+      border-color: var(--ink-border);
+    }
+    .ship-size {
+      font-size: 0.85rem;
+      letter-spacing: 2px;
+    }
+
+    .placement-board {
+      display: grid;
+      grid-template-columns: repeat(10, 32px);
+      grid-template-rows: repeat(10, 32px);
+      gap: 2px;
+      background-color: var(--ink-bg);
+      border: 1px solid var(--ink-bright);
+      padding: 4px;
+      justify-content: center;
+      margin: 8px 0;
+    }
+    .placement-cell {
+      background-color: var(--ink-deep);
+      border: 1px solid var(--ink-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .placement-cell.focused {
+      box-shadow: inset 0 0 0 2px var(--phosphor);
+      background-color: var(--ink-surface);
+    }
+    .placement-cell.ship {
+      background-color: var(--phosphor-faint);
+      border-color: var(--phosphor-dim);
+    }
+    .placement-cell.preview {
+      background-color: var(--ink-surface);
+      border-color: var(--phosphor-dim);
+      opacity: 0.8;
+    }
+
+    .dpad-container {
+      display: flex;
+      justify-content: center;
+      margin: 16px 0 12px;
+    }
+    .dpad {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      background: var(--ink-bg);
+      padding: 12px;
+      border: 1px solid var(--ink-border);
+    }
+    .dpad-row {
+      display: flex;
+      justify-content: center;
+    }
+    .dpad-btn {
+      background: var(--ink-surface);
+      border: 1px solid var(--ink-border);
+      width: 44px;
+      height: 44px;
+      margin: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+      color: var(--phosphor-dim);
+      cursor: pointer;
+      transition: 0.1s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .dpad-btn:active {
+      background: var(--ink-bright);
+      color: var(--phosphor);
+    }
+
+    .controls {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin: 16px 0 8px;
+      flex-wrap: wrap;
+    }
+    .ctrl-btn {
+      background: transparent;
+      border: 1px solid var(--ink-bright);
+      padding: 8px 16px;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--phosphor-dim);
+      letter-spacing: 2px;
+      cursor: pointer;
+      transition: 0.15s;
+      text-transform: uppercase;
+    }
+    .ctrl-btn:hover {
+      border-color: var(--phosphor-dim);
+      color: var(--phosphor);
+      box-shadow: 0 0 10px var(--phosphor-glow);
+    }
+    .ctrl-btn:active { transform: scale(0.96); }
+    .rotate-btn { color: var(--phosphor-dim); border-color: var(--ink-bright); }
+    .reset-btn  { color: var(--red); border-color: var(--red-dim); }
+    .start-btn  { color: var(--phosphor); border-color: var(--phosphor-dim); font-size: 0.75rem; box-shadow: 0 0 10px var(--phosphor-glow); }
+
+    .enemy-main {
+      display: flex;
+      justify-content: center;
+      margin: 12px 0;
+      padding: 0 12px;
+    }
+    .enemy-board-container {
+      background: var(--ink-bg);
+      border: 1px solid var(--ink-border);
+      padding: 12px;
+    }
+    .enemy-title {
+      text-align: center;
+      font-size: 0.65rem;
+      color: var(--phosphor-faint);
+      margin-bottom: 10px;
+      letter-spacing: 3px;
+    }
+    .enemy-board {
+      display: grid;
+      grid-template-columns: repeat(10, 32px);
+      grid-template-rows: repeat(10, 32px);
+      gap: 2px;
+      background-color: var(--ink-bg);
+    }
+    .enemy-cell {
+      background-color: var(--ink-deep);
+      border: 1px solid var(--ink-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      color: var(--phosphor-faint);
+      cursor: pointer;
+    }
+    .enemy-cell.keyboard-focus {
+      box-shadow: inset 0 0 0 2px var(--phosphor);
+      background-color: var(--ink-surface);
+    }
+    .enemy-cell.hit {
+      background-color: var(--red-dim);
+      border-color: var(--red);
+    }
+    .enemy-cell.hit::after {
+      content: "X";
+      font-size: 16px;
+      color: var(--red);
+    }
+    .enemy-cell.miss {
+      background-color: var(--ink-bg);
+    }
+    .enemy-cell.miss::after {
+      content: "·";
+      font-size: 20px;
+      color: var(--phosphor-faint);
+    }
+
+    .game-dpad {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin: 0;
+      padding: 10px 0 14px;
+      background: var(--ink-deep);
+      border-top: 1px solid var(--ink-border);
+      flex-wrap: wrap;
+      direction: ltr;
+    }
+    .game-dpad-btn {
+      background: var(--ink-surface);
+      border: 1px solid var(--ink-border);
+      width: 44px;
+      height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+      color: var(--phosphor-dim);
+      cursor: pointer;
+      transition: 0.1s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .game-dpad-btn:active {
+      background: var(--ink-bright);
+      color: var(--phosphor);
+    }
+    .fire-btn {
+      background: var(--red-dim);
+      border-color: var(--red);
+      color: var(--phosphor);
+      width: auto;
+      padding: 0 10px;
+      font-size: 0.52rem;
+      letter-spacing: 1px;
+    }
+    .fire-btn:active { background: var(--red); }
+
+    .status-panel {
+      background: var(--ink-surface);
+      padding: 6px 12px;
+      margin: 0;
+      border-top: 1px solid var(--ink-border);
+      border-bottom: 1px solid var(--ink-border);
+      font-size: 0.6rem;
+      text-align: center;
+      color: var(--phosphor-dim);
+      letter-spacing: 1.5px;
+    }
+
+    .keyboard-hint {
+      background: var(--ink-surface);
+      border-top: 1px solid var(--ink-border);
+      padding: 6px 12px;
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+      flex-wrap: wrap;
+      font-size: 0.58rem;
+      color: var(--phosphor-faint);
+      text-align: center;
+    }
+    .hint-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    .hint-key {
+      background: var(--ink-deep);
+      border: 1px solid var(--ink-bright);
+      padding: 3px 8px;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.75rem;
+      color: var(--phosphor-dim);
+      display: inline-block;
+      min-width: 44px;
+      text-align: center;
+      letter-spacing: 1px;
+    }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 560px) {
+      .placement-board, .enemy-board {
+        grid-template-columns: repeat(10, 28px);
+        grid-template-rows: repeat(10, 28px);
+      }
+      .dpad-btn { width: 42px; height: 42px; }
+      .game-dpad-btn { width: 42px; height: 42px; }
+    }
+    @media (max-width: 450px) {
+      .placement-board, .enemy-board {
+        grid-template-columns: repeat(10, 24px);
+        grid-template-rows: repeat(10, 24px);
+      }
+      .dpad-btn { width: 38px; height: 38px; margin: 3px; }
+      .game-dpad-btn { width: 38px; height: 38px; }
+    }
+  </style>
+<style>.back-to-launcher{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;background:transparent;border:1px solid var(--ink-border);color:var(--phosphor-dim);font-family:inherit;font-size:0.62rem;letter-spacing:2px;text-transform:uppercase;cursor:pointer;text-decoration:none;transition:all 0.2s;}.back-to-launcher:hover{border-color:var(--phosphor);color:var(--phosphor);background:rgba(255,255,255,0.05);}</style>
+</head>
+<body>
+<div class="retro-console game-container">
+    <div class="top-bar">
+        <a class="back-to-launcher" onclick="window.location.href='GameLauncher_v2.html'">&#8592; LAUNCHER</a>
+        <div class="title-area">
+            <h1>[ BATTLESHIP // SYS ]</h1>
+            <div class="sub">SMART CPU ACTIVE</div>
+        </div>
+        <!-- Mini map will be here after animation -->
+        <div id="miniMapTarget" class="mini-map">
+            <div class="mini-title">[HOME]</div>
+            <div class="mini-board" id="mini-board"></div>
+        </div>
+    </div>
+
+    <div class="enemy-main">
+        <div class="enemy-board-container">
+            <div class="enemy-title">[ TARGET GRID ]</div>
+            <div class="enemy-board" id="enemy-board"></div>
+        </div>
+    </div>
+
+    <!-- Game D-Pad (visible during battle) -->
+    <div id="gameDpad" class="game-dpad hidden">
+        <div class="game-dpad-btn" id="gameUp">▲</div>
+        <div class="game-dpad-btn" id="gameLeft">◀</div>
+        <div class="game-dpad-btn fire-btn" id="gameFire">[FIRE]</div>
+        <div class="game-dpad-btn" id="gameRight">▶</div>
+        <div class="game-dpad-btn" id="gameDown">▼</div>
+    </div>
+
+    <div class="status-panel" id="game-status">
+        SYSTEM READY. USE KEYBOARD
+    </div>
+
+    <div class="keyboard-hint" id="keyboardHint">
+        <div class="hint-item"><div class="hint-key">▲ ▼ ◀ ▶</div><div class="hint-label">MOVE CURSOR</div></div>
+        <div class="hint-item"><div class="hint-key">ENTER</div><div class="hint-label">FIRE</div></div>
+        <div class="hint-item"><div class="hint-key">R</div><div class="hint-label">REBOOT</div></div>
+    </div>
+</div>
+
+<!-- Placement Overlay with D-Pad -->
+<div id="placementOverlay" class="placement-overlay">
+    <div class="placement-panel">
+        <div class="placement-title">// DEPLOY YOUR FLEET</div>
+        
+        <div class="ships-queue" id="shipsQueue"></div>
+        
+        <div style="display: flex; justify-content: center;">
+            <div class="placement-board" id="placementBoard"></div>
+        </div>
+        
+        <!-- Placement D-Pad -->
+        <div class="dpad-container">
+            <div class="dpad">
+                <div class="dpad-row">
+                    <div></div>
+                    <div class="dpad-btn" id="placeUp">▲</div>
+                    <div></div>
+                </div>
+                <div class="dpad-row">
+                    <div class="dpad-btn" id="placeLeft">◀</div>
+                    <div class="dpad-btn" id="placeSelect" style="background:var(--ink-bright); color:var(--phosphor);">■</div>
+                    <div class="dpad-btn" id="placeRight">▶</div>
+                </div>
+                <div class="dpad-row">
+                    <div></div>
+                    <div class="dpad-btn" id="placeDown">▼</div>
+                    <div></div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="controls">
+            <div class="ctrl-btn rotate-btn" id="rotateBtn">[ ROTATE ]</div>
+            <div class="ctrl-btn reset-btn" id="resetPlacementBtn">[ RESET ]</div>
+            <div class="ctrl-btn start-btn" id="startGameBtn">[ ENGAGE ]</div>
+        </div>
+        
+        <div class="status-panel" id="placementStatus" style="margin-top: 12px;">
+            SELECT SHIP: CARRIER (5 cells)
+        </div>
+        
+        <div class="keyboard-hint" style="margin-top: 12px;">
+            <div class="hint-item"><div class="hint-key">▲ ▼ ◀ ▶</div><div class="hint-label">MOVE</div></div>
+            <div class="hint-item"><div class="hint-key">ENTER</div><div class="hint-label">PLACE</div></div>
+            <div class="hint-item"><div class="hint-key">R</div><div class="hint-label">ROTATE</div></div>
+            <div class="hint-item"><div class="hint-key">ESC</div><div class="hint-label">RESET</div></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function(){
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = null;
+        let currentActiveSounds = [];
+        let computerTimeout = null;
+        let isComputerMoving = false;
+        
+        // SMART CPU variables
+        let pendingTargets = [];
+        let lastHitRow = -1, lastHitCol = -1;
+        let huntingMode = false;
+        
+        // Game state
+        const BOARD_SIZE = 10;
+        const SHIPS = [
+            { length: 5, name: "CARRIER" },
+            { length: 4, name: "BATTLESHIP" },
+            { length: 3, name: "CRUISER" },
+            { length: 3, name: "SUBMARINE" },
+            { length: 2, name: "PATROL" }
+        ];
+        
+        let playerBoard = Array(BOARD_SIZE).fill().map(()=>Array(BOARD_SIZE).fill(0));
+        let computerBoard = Array(BOARD_SIZE).fill().map(()=>Array(BOARD_SIZE).fill(0));
+        let playerShots = Array(BOARD_SIZE).fill().map(()=>Array(BOARD_SIZE).fill(false));
+        let computerShots = Array(BOARD_SIZE).fill().map(()=>Array(BOARD_SIZE).fill(false));
+        let playerTurn = true;
+        let gameOver = false;
+        let winner = null;
+        let selectedRow = 0, selectedCol = 0;
+        
+        // Placement state
+        let placementBoardGrid = Array(BOARD_SIZE).fill().map(()=>Array(BOARD_SIZE).fill(0));
+        let placedShips = [false, false, false, false, false];
+        let currentShipIndex = 0;
+        let currentHorizontal = true;
+        let cursorRow = 0, cursorCol = 0;
+        
+        function initAudio() {
+            if (!audioCtx) audioCtx = new AudioContext();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+        
+        function stopAllCurrentSounds() {
+            for(let s of currentActiveSounds) { try { s.stop(); } catch(e) {} }
+            currentActiveSounds = [];
+        }
+        
+        function playBeep() { initAudio(); const osc=audioCtx.createOscillator(); const gain=audioCtx.createGain(); osc.type='sine'; osc.frequency.value=880; gain.gain.value=0.12; osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime+0.12); osc.stop(audioCtx.currentTime+0.12); }
+        function playPlaceSound() { initAudio(); const osc=audioCtx.createOscillator(); const gain=audioCtx.createGain(); osc.type='square'; osc.frequency.value=540; gain.gain.value=0.15; osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime+0.18); osc.stop(audioCtx.currentTime+0.18); }
+        function playErrorSound() { initAudio(); const osc=audioCtx.createOscillator(); const gain=audioCtx.createGain(); osc.type='sawtooth'; osc.frequency.value=220; gain.gain.value=0.12; osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime+0.2); osc.stop(audioCtx.currentTime+0.2); }
+        function playEnemyShipExplosion() { initAudio(); const osc=audioCtx.createOscillator(); osc.type='sawtooth'; osc.frequency.value=200; const gain=audioCtx.createGain(); gain.gain.value=0.25; osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime+0.35); osc.stop(audioCtx.currentTime+0.35); }
+        function playFriendlyShipExplosion() { initAudio(); const osc=audioCtx.createOscillator(); osc.type='triangle'; osc.frequency.value=130; const gain=audioCtx.createGain(); gain.gain.value=0.2; osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime+0.4); osc.stop(audioCtx.currentTime+0.4); }
+        function playSplashMiss() { initAudio(); const osc=audioCtx.createOscillator(); osc.type='sine'; osc.frequency.value=360; const gain=audioCtx.createGain(); gain.gain.value=0.08; osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime+0.2); osc.stop(audioCtx.currentTime+0.2); }
+        function playVictoryFanfare() { initAudio(); stopAllCurrentSounds(); const notes=[523.25,659.25,783.99,1046.50]; let t=audioCtx.currentTime; for(let i=0;i<notes.length;i++){ const osc=audioCtx.createOscillator(); const gain=audioCtx.createGain(); osc.type='square'; osc.frequency.value=notes[i]; gain.gain.value=0.2; osc.connect(gain); gain.connect(audioCtx.destination); osc.start(t+i*0.16); gain.gain.exponentialRampToValueAtTime(0.0001, t+i*0.16+0.35); osc.stop(t+i*0.16+0.35); } }
+        function playDefeatBuzzer() { initAudio(); stopAllCurrentSounds(); const osc=audioCtx.createOscillator(); const gain=audioCtx.createGain(); osc.type='sawtooth'; osc.frequency.value=150; gain.gain.value=0.3; osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime+1.2); osc.stop(audioCtx.currentTime+1.1); }
+        
+        // Placement functions
+        function canPlaceShip(board, row, col, length, horizontal) {
+            if (horizontal) { if (col + length > BOARD_SIZE) return false; for (let i = 0; i < length; i++) if (board[row][col + i] !== 0) return false; }
+            else { if (row + length > BOARD_SIZE) return false; for (let i = 0; i < length; i++) if (board[row + i][col] !== 0) return false; }
+            return true;
+        }
+        
+        function placeShipOnBoard(board, row, col, length, horizontal) {
+            if (horizontal) for (let i = 0; i < length; i++) board[row][col + i] = 1;
+            else for (let i = 0; i < length; i++) board[row + i][col] = 1;
+        }
+        
+        function resetPlacement() {
+            placementBoardGrid = Array(BOARD_SIZE).fill().map(()=>Array(BOARD_SIZE).fill(0));
+            placedShips = [false, false, false, false, false];
+            currentShipIndex = 0;
+            currentHorizontal = true;
+            cursorRow = 0;
+            cursorCol = 0;
+            renderPlacementBoard();
+            updateShipQueueUI();
+            updatePlacementStatus();
+        }
+        
+        function tryPlaceCurrentShip() {
+            if (placedShips[currentShipIndex]) { updatePlacementStatus("SHIP ALREADY DEPLOYED!"); playErrorSound(); return false; }
+            const ship = SHIPS[currentShipIndex];
+            if (canPlaceShip(placementBoardGrid, cursorRow, cursorCol, ship.length, currentHorizontal)) {
+                placeShipOnBoard(placementBoardGrid, cursorRow, cursorCol, ship.length, currentHorizontal);
+                placedShips[currentShipIndex] = true;
+                playPlaceSound();
+                let nextIndex = -1;
+                for (let i = currentShipIndex + 1; i < SHIPS.length; i++) if (!placedShips[i]) { nextIndex = i; break; }
+                if (nextIndex !== -1) { currentShipIndex = nextIndex; }
+                renderPlacementBoard();
+                updateShipQueueUI();
+                if (placedShips.every(v=>v)) updatePlacementStatus("✓ ALL SHIPS DEPLOYED! PRESS ENGAGE ✓");
+                else updatePlacementStatus(`PLACE: ${SHIPS[currentShipIndex].name} (${SHIPS[currentShipIndex].length} cells) | ${currentHorizontal ? "←→" : "↑↓"}`);
+                return true;
+            } else { updatePlacementStatus("INVALID! OVERLAP OR OUT OF BOUNDS"); playErrorSound(); return false; }
+        }
+        
+        function rotateShip() { currentHorizontal = !currentHorizontal; updatePlacementStatus(`ORIENTATION: ${currentHorizontal ? "HORIZONTAL" : "VERTICAL"}`); playBeep(); renderPlacementBoard(); }
+        
+        function updatePlacementStatus(msg = null) {
+            const sd = document.getElementById("placementStatus");
+            if(msg) sd.innerHTML = msg;
+            else if(placedShips.every(v=>v)) sd.innerHTML = "✓ ALL SHIPS READY - PRESS ENGAGE ✓";
+            else sd.innerHTML = `PLACE: ${SHIPS[currentShipIndex].name} (${SHIPS[currentShipIndex].length}) | ${currentHorizontal ? "←→ HORIZONTAL" : "↑↓ VERTICAL"}`;
+        }
+        
+        function updateShipQueueUI() {
+            const container = document.getElementById("shipsQueue");
+            container.innerHTML = "";
+            SHIPS.forEach((ship, idx) => {
+                const token = document.createElement("div");
+                token.className = "ship-token";
+                if (!placedShips[idx] && idx === currentShipIndex) token.classList.add("active");
+                if (placedShips[idx]) token.classList.add("placed");
+                token.innerHTML = `<div class="ship-size">${"■".repeat(ship.length)}</div><div class="ship-name">${ship.name}</div>`;
+                container.appendChild(token);
+            });
+        }
+        
+        function renderPlacementBoard() {
+            const container = document.getElementById("placementBoard");
+            if (!container) return;
+            container.innerHTML = "";
+            const ship = SHIPS[currentShipIndex];
+            const showPreview = !placedShips[currentShipIndex];
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    const cell = document.createElement("div");
+                    cell.classList.add("placement-cell");
+                    if (placementBoardGrid[r][c] === 1) cell.classList.add("ship");
+                    if (showPreview && canPlaceShip(placementBoardGrid, cursorRow, cursorCol, ship.length, currentHorizontal)) {
+                        if (currentHorizontal && r === cursorRow && c >= cursorCol && c < cursorCol + ship.length) cell.classList.add("preview");
+                        else if (!currentHorizontal && c === cursorCol && r >= cursorRow && r < cursorRow + ship.length) cell.classList.add("preview");
+                    }
+                    if (r === cursorRow && c === cursorCol) cell.classList.add("focused");
+                    container.appendChild(cell);
+                }
+            }
+        }
+        
+        function moveCursorPlacement(dx, dy) {
+            let nr = cursorRow + dy, nc = cursorCol + dx;
+            if (nr < 0) nr = BOARD_SIZE - 1; if (nr >= BOARD_SIZE) nr = 0;
+            if (nc < 0) nc = BOARD_SIZE - 1; if (nc >= BOARD_SIZE) nc = 0;
+            cursorRow = nr; cursorCol = nc;
+            renderPlacementBoard();
+            updatePlacementStatus();
+        }
+        
+        // Game functions
+        function copyPlayerBoardToGame() {
+            for(let i=0;i<BOARD_SIZE;i++) for(let j=0;j<BOARD_SIZE;j++) playerBoard[i][j] = placementBoardGrid[i][j];
+        }
+        
+        function countRemaining(board, hitTracker) {
+            let cnt = 0;
+            for(let i=0;i<BOARD_SIZE;i++)
+                for(let j=0;j<BOARD_SIZE;j++)
+                    if(board[i][j] === 1 && !hitTracker[i][j]) cnt++;
+            return cnt;
+        }
+        
+        function updateRemainingAndGameEnd() {
+            const playerRem = countRemaining(playerBoard, computerShots);
+            const compRem = countRemaining(computerBoard, playerShots);
+            let ended = false;
+            if(playerRem===0 && !gameOver) { gameOver=true; winner="computer"; ended=true; }
+            if(compRem===0 && !gameOver) { gameOver=true; winner="player"; ended=true; }
+            if(ended) {
+                if(computerTimeout) { clearTimeout(computerTimeout); computerTimeout = null; }
+                if(winner === "player") playVictoryFanfare();
+                else if(winner === "computer") playDefeatBuzzer();
+                renderAll();
+                if(winner==="player") document.getElementById("game-status").innerHTML = "> DECISIVE VICTORY < ALL ENEMY UNITS DESTROYED";
+                else if(winner==="computer") document.getElementById("game-status").innerHTML = "> DEFEAT < HEADQUARTERS LOST";
+            }
+            return ended;
+        }
+        
+        function shootAt(board, hitTracker, row, col, isPlayerAttacking) {
+            let isHit = false;
+            if(board[row][col] === 1) {
+                board[row][col] = 2;
+                hitTracker[row][col] = true;
+                isHit = true;
+            } else {
+                if(board[row][col] === 0) board[row][col] = -1;
+                hitTracker[row][col] = true;
+                isHit = false;
+            }
+            if(isHit) { if(isPlayerAttacking) playEnemyShipExplosion(); else playFriendlyShipExplosion(); }
+            else { playSplashMiss(); }
+            updateRemainingAndGameEnd();
+            return { result: isHit ? "hit" : "miss", ended: gameOver };
+        }
+        
+        function getSmartComputerMove() {
+            while(pendingTargets.length > 0) { const [row, col] = pendingTargets.shift(); if (!computerShots[row][col]) return { row, col }; }
+            if (huntingMode && lastHitRow !== -1 && lastHitCol !== -1) {
+                let neighbors = [[-1,0],[1,0],[0,-1],[0,1]];
+                let validNeighbors = [];
+                for(let [dr,dc] of neighbors) {
+                    let nr = lastHitRow + dr, nc = lastHitCol + dc;
+                    if(nr>=0 && nr<BOARD_SIZE && nc>=0 && nc<BOARD_SIZE && !computerShots[nr][nc]) validNeighbors.push([nr,nc]);
+                }
+                if(validNeighbors.length > 0) { pendingTargets.push(...validNeighbors); const [row, col] = pendingTargets.shift(); return { row, col }; }
+                else { huntingMode = false; lastHitRow = -1; lastHitCol = -1; }
+            }
+            let available = [];
+            for(let i=0;i<BOARD_SIZE;i++) for(let j=0;j<BOARD_SIZE;j++) if(!computerShots[i][j]) available.push([i,j]);
+            if(available.length===0) return null;
+            const rand = Math.floor(Math.random()*available.length);
+            return { row: available[rand][0], col: available[rand][1] };
+        }
+        
+        function resetComputerHunting() { pendingTargets = []; huntingMode = false; lastHitRow = -1; lastHitCol = -1; }
+        
+        function scheduleComputerMove() {
+            if(computerTimeout) clearTimeout(computerTimeout);
+            if(!gameOver && !playerTurn && !isComputerMoving) {
+                computerTimeout = setTimeout(() => {
+                    if(!gameOver && !playerTurn && !isComputerMoving) {
+                        isComputerMoving = true;
+                        computerTimeout = null;
+                        executeComputerMove();
+                    }
+                }, 2000);
+            }
+        }
+        
+        function executeComputerMove() {
+            if(gameOver || playerTurn) { isComputerMoving = false; return; }
+            const target = getSmartComputerMove();
+            if(!target) { isComputerMoving = false; return; }
+            const { row, col } = target;
+            const { result, ended } = shootAt(playerBoard, computerShots, row, col, false);
+            let msg = "CPU -> " + String.fromCharCode(65+row)+(col+1) + " : " + (result==="hit"?"DIRECT HIT":"SPLASH");
+            document.getElementById("game-status").innerHTML = msg;
+            renderAll();
+            if(ended) { resetComputerHunting(); isComputerMoving = false; return; }
+            if(result === "hit") {
+                huntingMode = true; lastHitRow = row; lastHitCol = col;
+                let neighbors = [[-1,0],[1,0],[0,-1],[0,1]];
+                let newTargets = [];
+                for(let [dr,dc] of neighbors) {
+                    let nr = row + dr, nc = col + dc;
+                    if(nr>=0 && nr<BOARD_SIZE && nc>=0 && nc<BOARD_SIZE && !computerShots[nr][nc]) {
+                        let alreadyQueued = pendingTargets.some(([qr,qc]) => qr===nr && qc===nc);
+                        if(!alreadyQueued) newTargets.push([nr,nc]);
+                    }
+                }
+                pendingTargets.unshift(...newTargets);
+                playerTurn = false;
+                isComputerMoving = false;
+                setTimeout(() => { if(!gameOver && !playerTurn) { isComputerMoving = true; executeComputerMove(); } else { isComputerMoving = false; } }, 400);
+            } else {
+                if(pendingTargets.length === 0) resetComputerHunting();
+                playerTurn = true;
+                isComputerMoving = false;
+                document.getElementById("game-status").innerHTML = "YOUR TURN. USE ARROWS + ENTER";
+                renderAll();
+            }
+            renderAll();
+        }
+        
+        function playerShoot(row, col) {
+            if(gameOver){ document.getElementById("game-status").innerHTML = "GAME OVER. PRESS [R] TO REBOOT"; return false; }
+            if(!playerTurn){ document.getElementById("game-status").innerHTML = "PROCESSING CPU TURN..."; return false; }
+            if(playerShots[row][col]){ document.getElementById("game-status").innerHTML = "TARGET ALREADY ENGAGED"; playSplashMiss(); return false; }
+            const { result, ended } = shootAt(computerBoard, playerShots, row, col, true);
+            let msg = "FIRE -> " + String.fromCharCode(65+row)+(col+1) + " : " + (result==="hit"?"DIRECT IMPACT":"SPLASH");
+            document.getElementById("game-status").innerHTML = msg;
+            renderAll();
+            if(ended) return true;
+            if(result === "hit"){ playerTurn = true; document.getElementById("game-status").innerHTML = "HIT! EXTRA TURN GRANTED"; }
+            else { playerTurn = false; renderAll(); scheduleComputerMove(); }
+            return true;
+        }
+        
+        function randomPlaceAll(board){
+            for(let i=0;i<BOARD_SIZE;i++) for(let j=0;j<BOARD_SIZE;j++) board[i][j]=0;
+            for(let ship of SHIPS){
+                let placed=false;
+                for(let att=0; att<1500 && !placed; att++){
+                    const horiz=Math.random()<0.5;
+                    const r=Math.floor(Math.random()*BOARD_SIZE);
+                    const c=Math.floor(Math.random()*BOARD_SIZE);
+                    if(canPlaceShip(board,r,c,ship.length,horiz)){
+                        placeShipOnBoard(board,r,c,ship.length,horiz);
+                        placed=true;
+                    }
+                }
+                if(!placed){
+                    for(let i=0;i<BOARD_SIZE && !placed;i++)
+                        for(let j=0;j<BOARD_SIZE && !placed;j++){
+                            if(canPlaceShip(board,i,j,ship.length,true)){ placeShipOnBoard(board,i,j,ship.length,true); placed=true; }
+                            else if(canPlaceShip(board,i,j,ship.length,false)){ placeShipOnBoard(board,i,j,ship.length,false); placed=true; }
+                        }
+                }
+            }
+        }
+        
+        function renderMiniMap() {
+            const container = document.getElementById("mini-board");
+            container.innerHTML = "";
+            for(let i=0;i<BOARD_SIZE;i++){
+                for(let j=0;j<BOARD_SIZE;j++){
+                    const cell = document.createElement("div");
+                    cell.classList.add("mini-cell");
+                    const val = playerBoard[i][j];
+                    const isShot = computerShots[i][j];
+                    if(isShot){
+                        if(val===2 || (val===1 && isShot)) cell.classList.add("hit");
+                        else cell.classList.add("miss");
+                    } else {
+                        if(val===1) cell.classList.add("ship");
+                    }
+                    container.appendChild(cell);
+                }
+            }
+        }
+        
+        function renderEnemyMain() {
+            const container = document.getElementById("enemy-board");
+            container.innerHTML = "";
+            for(let i=0;i<BOARD_SIZE;i++){
+                for(let j=0;j<BOARD_SIZE;j++){
+                    const cell = document.createElement("div");
+                    cell.classList.add("enemy-cell");
+                    const isShot = playerShots[i][j];
+                    const val = computerBoard[i][j];
+                    if(isShot){
+                        if(val===2 || (val===1 && isShot)) { cell.classList.add("hit"); cell.textContent = ""; }
+                        else { cell.classList.add("miss"); cell.textContent = ""; }
+                    } else { cell.textContent = "?"; }
+                    if(!gameOver && playerTurn && !playerShots[i][j] && selectedRow === i && selectedCol === j){ cell.classList.add("keyboard-focus"); }
+                    if(!gameOver && playerTurn && !playerShots[i][j]){
+                        cell.style.cursor = "pointer";
+                        cell.addEventListener("click", (function(r,c){ return function(){ playerShoot(r,c); renderAll(); }; })(i,j));
+                    } else { cell.style.cursor = "default"; }
+                    container.appendChild(cell);
+                }
+            }
+        }
+        
+        function renderAll(){ renderMiniMap(); renderEnemyMain(); }
+        
+        function moveCursorGame(dx, dy){
+            if(gameOver || !playerTurn) return;
+            let newRow = selectedRow + dy, newCol = selectedCol + dx;
+            if(newRow < 0) newRow = BOARD_SIZE - 1;
+            if(newRow >= BOARD_SIZE) newRow = 0;
+            if(newCol < 0) newCol = BOARD_SIZE - 1;
+            if(newCol >= BOARD_SIZE) newCol = 0;
+            selectedRow = newRow; selectedCol = newCol;
+            renderAll();
+        }
+        
+        function fireAction(){
+            if(gameOver || !playerTurn) return;
+            if(!playerShots[selectedRow][selectedCol]) playerShoot(selectedRow, selectedCol);
+            else { document.getElementById("game-status").innerHTML = "INVALID TARGET: CELL ALREADY STRIKED"; playSplashMiss(); setTimeout(() => { if(!gameOver && playerTurn) document.getElementById("game-status").innerHTML = "YOUR TURN. USE ARROWS + ENTER"; }, 700); }
+            renderAll();
+        }
+        
+        function startGame() {
+            if(!placedShips.every(v=>v===true)) { updatePlacementStatus("⚠️ DEPLOY ALL SHIPS FIRST! ⚠️"); playErrorSound(); return; }
+            copyPlayerBoardToGame();
+            randomPlaceAll(computerBoard);
+            playerShots = Array(BOARD_SIZE).fill().map(()=>Array(BOARD_SIZE).fill(false));
+            computerShots = Array(BOARD_SIZE).fill().map(()=>Array(BOARD_SIZE).fill(false));
+            playerTurn = true; gameOver = false; winner = null;
+            selectedRow = 0; selectedCol = 0;
+            resetComputerHunting();
+            renderAll();
+            
+            // Animate placement panel to mini-map
+            const overlay = document.getElementById("placementOverlay");
+            overlay.classList.add("minimized");
+            
+            setTimeout(() => {
+                overlay.classList.add("hidden");
+                document.getElementById("gameDpad").classList.remove("hidden");
+                document.getElementById("game-status").innerHTML = "BATTLE STARTED! SMART CPU ACTIVE. AIM & FIRE!";
+            }, 500);
+        }
+        
+        function resetGame(){
+            if(computerTimeout) { clearTimeout(computerTimeout); computerTimeout = null; }
+            isComputerMoving = false;
+            resetComputerHunting();
+            stopAllCurrentSounds();
+            playerBoard = Array(BOARD_SIZE).fill().map(()=>Array(BOARD_SIZE).fill(0));
+            computerBoard = Array(BOARD_SIZE).fill().map(()=>Array(BOARD_SIZE).fill(0));
+            playerShots = Array(BOARD_SIZE).fill().map(()=>Array(BOARD_SIZE).fill(false));
+            computerShots = Array(BOARD_SIZE).fill().map(()=>Array(BOARD_SIZE).fill(false));
+            playerTurn = true; gameOver = false; winner = null;
+            selectedRow = 0; selectedCol = 0;
+            
+            // Reset placement
+            resetPlacement();
+            
+            // Show placement overlay again
+            const overlay = document.getElementById("placementOverlay");
+            overlay.classList.remove("minimized", "hidden");
+            document.getElementById("gameDpad").classList.add("hidden");
+            renderAll();
+            document.getElementById("game-status").innerHTML = "SYSTEM REBOOTED. DEPLOY YOUR FLEET";
+            if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        }
+        
+        // Touch events for placement D-Pad
+        document.getElementById("placeUp")?.addEventListener("click", () => moveCursorPlacement(0, -1));
+        document.getElementById("placeDown")?.addEventListener("click", () => moveCursorPlacement(0, 1));
+        document.getElementById("placeLeft")?.addEventListener("click", () => moveCursorPlacement(-1, 0));
+        document.getElementById("placeRight")?.addEventListener("click", () => moveCursorPlacement(1, 0));
+        document.getElementById("placeSelect")?.addEventListener("click", () => tryPlaceCurrentShip());
+        document.getElementById("rotateBtn")?.addEventListener("click", () => rotateShip());
+        document.getElementById("resetPlacementBtn")?.addEventListener("click", () => resetPlacement());
+        document.getElementById("startGameBtn")?.addEventListener("click", () => startGame());
+        
+        // Touch events for game D-Pad
+        document.getElementById("gameUp")?.addEventListener("click", () => moveCursorGame(0, -1));
+        document.getElementById("gameDown")?.addEventListener("click", () => moveCursorGame(0, 1));
+        document.getElementById("gameLeft")?.addEventListener("click", () => moveCursorGame(-1, 0));
+        document.getElementById("gameRight")?.addEventListener("click", () => moveCursorGame(1, 0));
+        document.getElementById("gameFire")?.addEventListener("click", () => fireAction());
+        
+        // Keyboard controls
+        window.addEventListener("keydown", (e)=>{
+            const key = e.key;
+            const overlay = document.getElementById("placementOverlay");
+            const isPlacementVisible = !overlay.classList.contains("hidden");
+            
+            if(key === "ArrowUp" || key === "ArrowDown" || key === "ArrowLeft" || key === "ArrowRight" || key === "Enter" || key === "r" || key === "R" || key === "Escape") e.preventDefault();
+            
+            if(isPlacementVisible) {
+                if(key === "ArrowUp") moveCursorPlacement(0, -1);
+                else if(key === "ArrowDown") moveCursorPlacement(0, 1);
+                else if(key === "ArrowLeft") moveCursorPlacement(-1, 0);
+                else if(key === "ArrowRight") moveCursorPlacement(1, 0);
+                else if(key === "Enter") tryPlaceCurrentShip();
+                else if(key === "r" || key === "R") rotateShip();
+                else if(key === "Escape") resetPlacement();
+            } else {
+                if(key === "ArrowUp") moveCursorGame(0, -1);
+                else if(key === "ArrowDown") moveCursorGame(0, 1);
+                else if(key === "ArrowLeft") moveCursorGame(-1, 0);
+                else if(key === "ArrowRight") moveCursorGame(1, 0);
+                else if(key === "Enter") fireAction();
+                else if(key === "r" || key === "R") resetGame();
+            }
+        });
+        
+        document.body.addEventListener("click", () => initAudio(), { once: true });
+        
+        // Initialize
+        resetPlacement();
+        renderAll();
+    })();
+</script>
+</body>
+</html>

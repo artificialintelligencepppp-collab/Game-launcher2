@@ -1,0 +1,1547 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>[ VOID // نبرد فضایی ]</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink-bg:      #0a0a08;
+    --ink-deep:    #111110;
+    --ink-surface: #202020;
+    --ink-border:  #333330;
+    --ink-bright:  #555550;
+    --phosphor:    #e8e4d8;
+    --phosphor-dim:#a8a49a;
+    --phosphor-faint:#666660;
+    --phosphor-glow: rgba(232,228,216,0.12);
+    --accent:      #e8e4d8;
+    --accent-dim:  rgba(232,228,216,0.12);
+    --red:         #c44444;
+    --gold:        #d4c890;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--ink-bg);
+    color: var(--phosphor);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0px, transparent 3px,
+      rgba(0,0,0,0.08) 3px, rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none; z-index: 100;
+  }
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.02'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 99;
+  }
+  #shell {
+    width: 420px;
+    border: 1px solid var(--ink-bright);
+    background: var(--ink-deep);
+    box-shadow: 0 0 40px rgba(0,0,0,0.8), 0 0 1px var(--ink-bright) inset;
+    position: relative;
+  }
+  #titlebar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--ink-border);
+    background: var(--ink-surface);
+  }
+  #titlebar .ttl {
+    font-size: 0.7rem; letter-spacing: 2px;
+    color: var(--phosphor-dim); text-transform: uppercase;
+  }
+  #titlebar .ttl span { color: var(--phosphor-dim); }
+  #titlebar .score-box {
+    font-size: 0.68rem; color: var(--phosphor-faint); letter-spacing: 1px;
+  }
+  #titlebar .score-box span { color: var(--phosphor); }
+  #arena {
+    position: relative; width: 100%;
+    background: var(--ink-bg); line-height: 0;
+  }
+  canvas { display: block; width: 100%; image-rendering: pixelated; }
+  .overlay {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: rgba(10,10,8,0.88);
+    gap: 16px; transition: opacity 0.2s;
+  }
+  .overlay.hidden { display: none; }
+  .overlay-title {
+    font-size: 1.1rem; letter-spacing: 4px;
+    color: var(--phosphor);
+    text-shadow: 0 0 12px var(--phosphor-dim);
+  }
+  .overlay-sub {
+    font-size: 0.63rem; color: var(--phosphor-faint);
+    letter-spacing: 2px; text-align: center; line-height: 2.2;
+  }
+  .overlay-score { font-size: 0.75rem; color: var(--phosphor-dim); letter-spacing: 2px; }
+  .overlay-score b { color: var(--phosphor); font-weight: normal; }
+  .btn-start {
+    margin-top: 4px; background: transparent;
+    border: 1px solid var(--ink-bright);
+    color: var(--phosphor-dim);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.72rem; letter-spacing: 3px;
+    padding: 8px 28px; cursor: pointer; transition: 0.15s;
+    text-transform: uppercase;
+  }
+  .btn-start:hover {
+    border-color: var(--phosphor-dim);
+    color: var(--phosphor);
+    box-shadow: 0 0 10px var(--phosphor-glow);
+  }
+  #statusbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 12px;
+    border-top: 1px solid var(--ink-border);
+    background: var(--ink-surface);
+  }
+  #statusbar .hint {
+    font-size: 0.6rem; color: var(--phosphor-faint); letter-spacing: 1.5px;
+  }
+  #statusbar .lives-display {
+    font-size: 0.6rem; color: var(--phosphor-faint); letter-spacing: 1px;
+  }
+  #statusbar .lives-display span { color: var(--phosphor-dim); }
+  /* ===== GameBoy Controller ===== */
+  #gamepad {
+    background: #111110;
+    border-top: 2px solid #333330;
+    padding: 18px 16px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: relative;
+    direction: ltr;
+  }
+  #gamepad::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 50%; transform: translateX(-50%);
+    width: 80px; height: 3px;
+    background: linear-gradient(90deg, transparent, var(--phosphor-dim), transparent);
+    opacity: 0.3;
+  }
+
+  /* D-Pad십자 */
+  .gb-dpad {
+    position: relative;
+    width: 120px; height: 120px;
+  }
+  .gb-dpad-h, .gb-dpad-v {
+    position: absolute;
+    background: #1a1a18;
+    border: 1px solid #333330;
+    border-radius: 3px;
+  }
+  .gb-dpad-h {
+    width: 100%; height: 38%;
+    top: 31%; left: 0;
+  }
+  .gb-dpad-v {
+    width: 38%; height: 100%;
+    left: 31%; top: 0;
+  }
+  .gb-dpad-center {
+    position: absolute;
+    width: 38%; height: 38%;
+    top: 31%; left: 31%;
+    background: #141412;
+    border: 1px solid #333330;
+    z-index: 2;
+  }
+  .gb-dir {
+    position: absolute;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    user-select: none; -webkit-tap-highlight-color: transparent;
+    z-index: 3;
+    transition: background 0.08s;
+    color: #555550;
+    font-size: 0.85rem;
+  }
+  .gb-dir[data-dir="UP"]    { width:38%; height:31%; top:0;   left:31%; border-radius: 3px 3px 0 0; }
+  .gb-dir[data-dir="DOWN"]  { width:38%; height:31%; bottom:0;left:31%; border-radius: 0 0 3px 3px; }
+  .gb-dir[data-dir="LEFT"]  { width:31%; height:38%; top:31%; left:0;   border-radius: 3px 0 0 3px; }
+  .gb-dir[data-dir="RIGHT"] { width:31%; height:38%; top:31%; right:0;  border-radius: 0 3px 3px 0; }
+  .gb-dir:active, .gb-dir.pressed { background: rgba(232,228,216,0.1); color: var(--phosphor); }
+
+  /* دکمه‌های A/B */
+  .gb-buttons {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .gb-btn-row {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+  }
+  .gb-btn {
+    border-radius: 50%;
+    border: none;
+    cursor: pointer;
+    user-select: none; -webkit-tap-highlight-color: transparent;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Share Tech Mono', monospace;
+    font-weight: bold;
+    transition: 0.08s;
+    position: relative;
+  }
+  .gb-btn-a {
+    width: 52px; height: 52px;
+    background: radial-gradient(circle at 35% 35%, #2a2a28, #141412);
+    border: 2px solid var(--phosphor-dim);
+    color: var(--phosphor);
+    font-size: 0.75rem;
+    box-shadow: 0 0 10px rgba(232,228,216,0.15), inset 0 1px 0 rgba(232,228,216,0.08);
+    letter-spacing: 1px;
+  }
+  .gb-btn-a:active {
+    background: radial-gradient(circle at 35% 35%, #1a1a18, #0a0a08);
+    box-shadow: 0 0 18px rgba(232,228,216,0.35), inset 0 0 8px rgba(232,228,216,0.1);
+    transform: scale(0.93);
+  }
+  .gb-btn-b {
+    width: 38px; height: 38px;
+    background: radial-gradient(circle at 35% 35%, #1e1e1c, #0e0e0c);
+    border: 1.5px solid #444440;
+    color: #666660;
+    font-size: 0.7rem;
+  }
+  .gb-btn-b:active {
+    background: radial-gradient(circle at 35% 35%, #141412, #080806);
+    border-color: #888880;
+    color: #a8a49a;
+    transform: scale(0.93);
+  }
+
+  /* دکمه‌های مرکزی */
+  .gb-center-btns {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .gb-small-btn {
+    background: #161614;
+    border: 1px solid #333330;
+    color: #555550;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.45rem;
+    letter-spacing: 1px;
+    padding: 4px 10px;
+    border-radius: 10px;
+    cursor: pointer;
+    user-select: none; -webkit-tap-highlight-color: transparent;
+    transition: 0.08s;
+    text-transform: uppercase;
+  }
+  .gb-small-btn:active {
+    background: #222220;
+    color: var(--phosphor-dim);
+    border-color: #666660;
+  }
+
+
+  @media (max-width: 480px) {
+    #shell { width: 100vw; border-left: none; border-right: none; }
+  }
+
+  /* ===== Nuke Charge Bar ===== */
+  #nukebar {
+    padding: 5px 12px 6px;
+    border-top: 1px solid var(--ink-border);
+    background: var(--ink-surface);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  #nukebar .nuke-label {
+    font-size: 0.58rem; letter-spacing: 1.5px;
+    color: var(--phosphor-faint); white-space: nowrap; transition: color 0.3s;
+  }
+  #nukebar .nuke-label.ready {
+    color: #c88800;
+    text-shadow: 0 0 8px rgba(200,136,0,0.7);
+    animation: nukeFlash 0.5s infinite alternate;
+  }
+  @keyframes nukeFlash { from { opacity:0.65; } to { opacity:1; } }
+  #nukebar .nuke-pips { display: flex; gap: 3px; align-items: center; }
+  #nukebar .nuke-pip {
+    width: 18px; height: 8px;
+    background: var(--ink-bright); border-radius: 2px;
+    transition: background 0.15s, box-shadow 0.15s;
+  }
+  #nukebar .nuke-pip.on {
+    background: linear-gradient(90deg, #886600, #cc9900);
+    box-shadow: 0 0 5px rgba(180,140,0,0.5);
+  }
+  #nukebar .nuke-pip.ready-on {
+    background: linear-gradient(90deg, #bbaa00, #e8e4d8);
+    box-shadow: 0 0 8px rgba(220,200,0,0.8);
+    animation: nukeFlash 0.5s infinite alternate;
+  }
+  #nukebar .nuke-key {
+    font-size: 0.55rem; letter-spacing: 1px; color: var(--phosphor-faint);
+    border: 1px solid var(--ink-border); padding: 1px 5px; border-radius: 2px; white-space: nowrap;
+  }
+  #nukebar .nuke-key.ready { border-color: #aa7700; color: #cc9900; box-shadow: 0 0 6px rgba(180,130,0,0.4); }
+  .gb-btn-b.nuke-armed {
+    border-color: #aa7700 !important; color: #cc9900 !important;
+    box-shadow: 0 0 16px rgba(180,130,0,0.5) !important;
+    animation: nukeFlash 0.5s infinite alternate;
+  }
+</style>
+<style>.back-to-launcher{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;background:transparent;border:1px solid var(--ink-border);color:var(--phosphor-dim);font-family:inherit;font-size:0.62rem;letter-spacing:2px;text-transform:uppercase;cursor:pointer;text-decoration:none;transition:all 0.2s;}.back-to-launcher:hover{border-color:var(--phosphor);color:var(--phosphor);background:rgba(255,255,255,0.05);}</style>
+</head>
+<body>
+<div id="shell">
+  <div id="titlebar">
+    <a class="back-to-launcher" onclick="window.location.href='GameLauncher_v2.html'">&#8592; LAUNCHER</a>
+    <div class="ttl">[ <span>VOID</span> // SYS ]</div>
+    <div class="score-box">SCORE <span id="scoreDisp">0</span> &nbsp;|&nbsp; BEST <span id="bestDisp">0</span></div>
+  </div>
+  <div id="arena">
+    <canvas id="cv"></canvas>
+    <div class="overlay" id="startScreen">
+      <div class="overlay-title">// VOID</div>
+      <div class="overlay-sub">
+        نبرد فضایی<br>
+        ← → ↑ ↓ &nbsp;حرکت &nbsp;|&nbsp; SPACE &nbsp;شلیک<br>
+        یک‌بار چرخش · دوبار حرکت
+      </div>
+      <button class="btn-start" id="btnStart">[ START ]</button>
+      <div class="overlay-sub" style="font-size:0.56rem; margin-top:4px;">
+        دریافت سپر ◈ &nbsp;|&nbsp; ستاره ★ = لیزر &nbsp;|&nbsp; ESC توقف
+      </div>
+    </div>
+    <div class="overlay hidden" id="pauseScreen">
+      <div class="overlay-title">// PAUSED</div>
+      <div class="overlay-sub">Space یا ESC برای ادامه</div>
+    </div>
+    <div class="overlay hidden" id="gameOverScreen">
+      <div class="overlay-title">// DESTROYED</div>
+      <div class="overlay-score" id="goScore"></div>
+      <button class="btn-start" id="btnRestart">[ RESTART ]</button>
+    </div>
+  </div>
+  <div id="statusbar">
+    <div class="hint">یک‌بار = چرخش &nbsp;|&nbsp; دوبار = حرکت &nbsp;|&nbsp; SPACE شلیک</div>
+    <div class="lives-display">HULL <span id="livesDisp">♦ ♦ ♦</span></div>
+  </div>
+  <div id="nukebar">
+    <div class="nuke-label" id="nukeLabel">☢ NUKE</div>
+    <div class="nuke-pips" id="nukePips"></div>
+    <div class="nuke-key" id="nukeKey">B</div>
+  </div>
+  <div id="gamepad">
+    <!-- D-Pad -->
+    <div class="gb-dpad">
+      <div class="gb-dpad-h"></div>
+      <div class="gb-dpad-v"></div>
+      <div class="gb-dpad-center"></div>
+      <div class="gb-dir" data-dir="UP">▲</div>
+      <div class="gb-dir" data-dir="DOWN">▼</div>
+      <div class="gb-dir" data-dir="LEFT">◄</div>
+      <div class="gb-dir" data-dir="RIGHT">►</div>
+    </div>
+
+    <!-- دکمه‌های مرکزی -->
+    <div class="gb-center-btns">
+      <button class="gb-small-btn" id="btnSelect">SELECT</button>
+      <button class="gb-small-btn" id="btnStartPad">START</button>
+    </div>
+
+    <!-- دکمه‌های A/B -->
+    <div class="gb-buttons">
+      <div class="gb-btn-row">
+        <button class="gb-btn gb-btn-b" id="btnB">B</button>
+        <button class="gb-btn gb-btn-a" id="btnA">FIRE</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  // ========== سیستم صوتی ==========
+  class SoundEngine {
+    constructor() {
+      this.audioCtx = null; this.enabled = true;
+      this.initOnFirstUserInteraction();
+    }
+    initOnFirstUserInteraction() {
+      const init = () => {
+        if (this.audioCtx) return;
+        try {
+          this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          this.audioCtx.resume();
+        } catch(e) { this.enabled = false; }
+        document.removeEventListener('click', init);
+        document.removeEventListener('touchstart', init);
+        document.removeEventListener('keydown', init);
+      };
+      document.addEventListener('click', init);
+      document.addEventListener('touchstart', init);
+      document.addEventListener('keydown', init);
+    }
+    ensureAudio() {
+      if (!this.enabled || !this.audioCtx) return false;
+      if (this.audioCtx.state === 'suspended') this.audioCtx.resume();
+      return true;
+    }
+    playTone(frequency, duration, type = 'square', volume = 0.18, fadeOut = true) {
+      if (!this.ensureAudio()) return;
+      try {
+        const now = this.audioCtx.currentTime;
+        const osc = this.audioCtx.createOscillator();
+        const gain = this.audioCtx.createGain();
+        osc.connect(gain); gain.connect(this.audioCtx.destination);
+        osc.type = type; osc.frequency.value = frequency;
+        gain.gain.value = volume;
+        if (fadeOut) gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        else { gain.gain.setValueAtTime(volume, now); gain.gain.linearRampToValueAtTime(0, now + duration); }
+        osc.start(); osc.stop(now + duration);
+      } catch(e) {}
+    }
+    playThrust() {
+      if (!this.ensureAudio()) return;
+      try {
+        const now = this.audioCtx.currentTime;
+        const osc = this.audioCtx.createOscillator();
+        const gain = this.audioCtx.createGain();
+        osc.type = 'sine'; osc.frequency.value = 120 + Math.random() * 30;
+        osc.connect(gain); gain.connect(this.audioCtx.destination);
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
+        osc.start(); osc.stop(now + 0.07);
+      } catch(e) {}
+    }
+    playFire() {
+      // pew pew فضایی
+      if (!this.ensureAudio()) return;
+      try {
+        const now = this.audioCtx.currentTime;
+        const osc = this.audioCtx.createOscillator();
+        const gain = this.audioCtx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(900, now);
+        osc.frequency.exponentialRampToValueAtTime(200, now + 0.12);
+        osc.connect(gain); gain.connect(this.audioCtx.destination);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+        osc.start(); osc.stop(now + 0.12);
+      } catch(e) {}
+    }
+    playLaser() {
+      if (!this.ensureAudio()) return;
+      try {
+        const now = this.audioCtx.currentTime;
+        const osc = this.audioCtx.createOscillator();
+        const gain = this.audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(200, now);
+        osc.frequency.exponentialRampToValueAtTime(1200, now + 0.15);
+        osc.connect(gain); gain.connect(this.audioCtx.destination);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
+        osc.start(); osc.stop(now + 0.2);
+        const osc2 = this.audioCtx.createOscillator();
+        const g2 = this.audioCtx.createGain();
+        osc2.type = 'sine';
+        osc2.frequency.setValueAtTime(400, now);
+        osc2.frequency.exponentialRampToValueAtTime(2400, now + 0.15);
+        osc2.connect(g2); g2.connect(this.audioCtx.destination);
+        g2.gain.setValueAtTime(0.1, now);
+        g2.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+        osc2.start(); osc2.stop(now + 0.18);
+      } catch(e) {}
+    }
+    playExplosion() {
+      if (!this.ensureAudio()) return;
+      try {
+        const now = this.audioCtx.currentTime;
+        const bufferSize = Math.floor(this.audioCtx.sampleRate * 0.4);
+        const buffer = this.audioCtx.createBuffer(1, bufferSize, this.audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++)
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.2));
+        const src = this.audioCtx.createBufferSource();
+        src.buffer = buffer;
+        const gain = this.audioCtx.createGain();
+        src.connect(gain); gain.connect(this.audioCtx.destination);
+        gain.gain.setValueAtTime(0.4, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+        src.start();
+        const osc = this.audioCtx.createOscillator();
+        const og = this.audioCtx.createGain();
+        osc.type = 'sine'; osc.frequency.value = 70;
+        osc.connect(og); og.connect(this.audioCtx.destination);
+        og.gain.setValueAtTime(0.3, now);
+        og.gain.exponentialRampToValueAtTime(0.0001, now + 0.4);
+        osc.start(); osc.stop(now + 0.4);
+      } catch(e) {}
+    }
+    playHit() { this.playTone(280, 0.1, 'sawtooth', 0.18); }
+    playNukeReady() {
+      if (!this.ensureAudio()) return;
+      try {
+        const now = this.audioCtx.currentTime;
+        [200,400,700,1000].forEach((f,i) => {
+          const o=this.audioCtx.createOscillator(), g=this.audioCtx.createGain();
+          o.type='sine'; o.frequency.value=f;
+          o.connect(g); g.connect(this.audioCtx.destination);
+          g.gain.setValueAtTime(0,now+i*0.08);
+          g.gain.linearRampToValueAtTime(0.25,now+i*0.08+0.04);
+          g.gain.linearRampToValueAtTime(0,now+i*0.08+0.14);
+          o.start(now+i*0.08); o.stop(now+i*0.08+0.14);
+        });
+      } catch(e){}
+    }
+    playNukeExplosion() {
+      if (!this.ensureAudio()) return;
+      try {
+        const now = this.audioCtx.currentTime;
+        const sz = Math.floor(this.audioCtx.sampleRate*2.2);
+        const buf = this.audioCtx.createBuffer(1,sz,this.audioCtx.sampleRate);
+        const d = buf.getChannelData(0);
+        for(let i=0;i<sz;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/sz,0.4);
+        const src=this.audioCtx.createBufferSource(); src.buffer=buf;
+        const g=this.audioCtx.createGain();
+        src.connect(g); g.connect(this.audioCtx.destination);
+        g.gain.setValueAtTime(0.7,now); g.gain.exponentialRampToValueAtTime(0.0001,now+2.2);
+        src.start();
+        [40,65,90].forEach(f=>{
+          const o=this.audioCtx.createOscillator(), og=this.audioCtx.createGain();
+          o.type='sine'; o.frequency.value=f;
+          o.connect(og); og.connect(this.audioCtx.destination);
+          og.gain.setValueAtTime(0.35,now); og.gain.exponentialRampToValueAtTime(0.0001,now+1.5);
+          o.start(); o.stop(now+1.5);
+        });
+      } catch(e){}
+    }
+    playShieldPickup() {
+      this.playTone(660, 0.15, 'sine', 0.2);
+      setTimeout(() => this.playTone(880, 0.15, 'sine', 0.18), 100);
+      setTimeout(() => this.playTone(1320, 0.2, 'sine', 0.22), 200);
+    }
+    playLevelUp() {
+      if (!this.ensureAudio()) return;
+      [523, 659, 784, 1047].forEach((f, i) => {
+        setTimeout(() => this.playTone(f, 0.14, 'sine', 0.22), i * 80);
+      });
+    }
+    playBossSpawn() {
+      if (!this.ensureAudio()) return;
+      [100, 80, 120].forEach((f, i) => {
+        setTimeout(() => this.playTone(f, 0.4, 'sawtooth', 0.3), i * 280);
+      });
+    }
+    playWarp() {
+      if (!this.ensureAudio()) return;
+      try {
+        const now = this.audioCtx.currentTime;
+        const osc = this.audioCtx.createOscillator();
+        const gain = this.audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(80, now);
+        osc.frequency.exponentialRampToValueAtTime(2000, now + 0.3);
+        osc.connect(gain); gain.connect(this.audioCtx.destination);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
+        osc.start(); osc.stop(now + 0.3);
+      } catch(e) {}
+    }
+  }
+
+  // ========== ثابت‌ها ==========
+  const CANVAS_W = 420, CANVAS_H = 520;
+  const COLS = 14, ROWS = 17;
+  const CELL = 30;
+  const BOSS_TRIGGER = 8;
+  const SHIELD_DURATION = 300;
+  const DIR = {
+    UP:    { x: 0, y: -1, angle: -Math.PI/2 },
+    DOWN:  { x: 0, y:  1, angle:  Math.PI/2 },
+    LEFT:  { x:-1, y:  0, angle:  Math.PI },
+    RIGHT: { x: 1, y:  0, angle:  0 },
+  };
+  const C = {
+    bg:           '#0a0a08',
+    gridDot:      'rgba(50,50,48,0.5)',
+    starField:    'rgba(232,228,216,0.35)',
+    player:       '#e8e4d8',
+    playerGlow:   'rgba(232,228,216,0.4)',
+    playerLvl2:   '#d4c890',
+    playerLvl2Glow:'rgba(212,200,144,0.45)',
+    enemy:        '#a8a49a',
+    enemyGlow:    'rgba(168,164,154,0.35)',
+    bullet:       '#e8e4d8',
+    bulletGlow:   'rgba(232,228,216,0.7)',
+    enemyBullet:  '#888880',
+    enemyBulletGlow:'rgba(136,136,128,0.6)',
+    laserGlow:    'rgba(212,200,144,0.85)',
+    shieldColor:  'rgba(200,196,184,0.15)',
+    shieldBorder: 'rgba(232,228,216,0.55)',
+    boss:         '#c8c4b8',
+    bossGlow:     'rgba(200,196,184,0.45)',
+    star:         '#d4c890',
+    starGlow:     'rgba(212,200,144,0.6)',
+    nebula:       'rgba(50,50,48,0.04)',
+  };
+
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  cv.width = CANVAS_W; cv.height = CANVAS_H;
+  const sound = new SoundEngine();
+
+  let state = 'start';
+  let score = 0, best = parseInt(localStorage.getItem('void_best') || '0');
+  let loopTimer = null, frameCount = 0, flashFrames = 0, deathAnim = 0;
+
+  let player, bullets, enemyBullets, enemies, boss;
+  let explosions, laserBeams, powerups, stars;
+  let playerLevel, spawnInterval, killsSinceBoss, bossKills;
+  let lastMoveFrame, enemyShootInterval;
+  const NUKE_REQUIRED = 10;
+  let nukeCharge = 0, nukeReady = false, nukeAnim = null;
+  // =========== لایه‌های ستاره پارالاکس ===========
+  const STAR_LAYERS = [
+    // لایه دور (کند، ریز، کم‌رنگ)
+    { speed: 0.12, stars: Array.from({length: 55}, () => ({
+        x: Math.random() * CANVAS_W,
+        y: Math.random() * CANVAS_H,
+        r: Math.random() * 0.8 + 0.2,
+        twinkle: Math.random() * Math.PI * 2,
+        alpha: Math.random() * 0.25 + 0.1
+      }))
+    },
+    // لایه میانی
+    { speed: 0.28, stars: Array.from({length: 30}, () => ({
+        x: Math.random() * CANVAS_W,
+        y: Math.random() * CANVAS_H,
+        r: Math.random() * 1.0 + 0.5,
+        twinkle: Math.random() * Math.PI * 2,
+        alpha: Math.random() * 0.3 + 0.2
+      }))
+    },
+    // لایه نزدیک (تند، درشت، پررنگ)
+    { speed: 0.55, stars: Array.from({length: 14}, () => ({
+        x: Math.random() * CANVAS_W,
+        y: Math.random() * CANVAS_H,
+        r: Math.random() * 1.0 + 1.2,
+        twinkle: Math.random() * Math.PI * 2,
+        alpha: Math.random() * 0.35 + 0.35
+      }))
+    },
+  ];
+  // چند ستاره شهاب‌وار (meteor streaks)
+  const meteors = Array.from({length: 3}, () => ({
+    x: Math.random() * CANVAS_W,
+    y: Math.random() * CANVAS_H,
+    speed: Math.random() * 1.8 + 1.2,
+    len: Math.random() * 40 + 20,
+    alpha: 0,
+    timer: Math.floor(Math.random() * 300)
+  }));
+
+  function updateNukeUI() {
+    const pipsEl = document.getElementById('nukePips');
+    if (!pipsEl) return;
+    const labelEl = document.getElementById('nukeLabel');
+    const keyEl = document.getElementById('nukeKey');
+    const btnBEl = document.getElementById('btnB');
+    pipsEl.innerHTML = '';
+    for (let i = 0; i < NUKE_REQUIRED; i++) {
+      const pip = document.createElement('div');
+      pip.className = 'nuke-pip' + (i < nukeCharge ? (nukeReady ? ' ready-on' : ' on') : '');
+      pipsEl.appendChild(pip);
+    }
+    if (labelEl) { labelEl.className = 'nuke-label' + (nukeReady ? ' ready' : ''); labelEl.textContent = nukeReady ? '☢ NUKE READY' : '☢ NUKE'; }
+    if (keyEl) keyEl.className = 'nuke-key' + (nukeReady ? ' ready' : '');
+    if (btnBEl) btnBEl.className = 'gb-btn gb-btn-b' + (nukeReady ? ' nuke-armed' : '');
+  }
+
+  function updateUI() {
+    document.getElementById('scoreDisp').textContent = score;
+    document.getElementById('bestDisp').textContent = best;
+    const livesArr = ['♦', '♦', '♦'];
+    for (let i = player.lives; i < 3; i++) livesArr[i] = '◇';
+    document.getElementById('livesDisp').textContent = livesArr.join(' ');
+    updateNukeUI();
+  }
+
+  function initGame() {
+    score = 0; frameCount = 0; flashFrames = 0; deathAnim = 0;
+    playerLevel = 1; spawnInterval = 100; killsSinceBoss = 0; bossKills = 0;
+    lastMoveFrame = 0; enemyShootInterval = 110;
+    player = { x: 7, y: 13, dir: 'UP', lives: 3, invincible: 0, shieldTimer: 0 };
+    bullets = []; enemyBullets = []; enemies = [];
+    boss = null; explosions = []; laserBeams = [];
+    powerups = []; stars = [];
+    nukeCharge = 0; nukeReady = false; nukeAnim = null;
+    spawnEnemy(); spawnEnemy();
+    updateUI();
+  }
+
+  function spawnEnemy() {
+    let x, y, tries = 0;
+    do {
+      x = Math.floor(Math.random() * COLS);
+      y = Math.floor(Math.random() * 4);
+      tries++;
+    } while (tries < 30 && (enemies.some(e => e.x === x && e.y === y) || (Math.abs(x - player.x) < 3 && y < 3)));
+    const hp = playerLevel === 2 ? 2 : 1;
+    const type = Math.random() < 0.25 ? 'zigzag' : 'chase'; // نوع دشمن
+    enemies.push({ x, y, dir: 'DOWN', hp, moveTimer: 0, shootTimer: Math.floor(Math.random() * 60), type, zigDir: 1 });
+  }
+
+  function spawnBoss() {
+    sound.playBossSpawn();
+    flashFrames = 20;
+    boss = {
+      x: Math.floor(COLS / 2), y: 1,
+      dir: 'DOWN', hp: 12 + bossKills * 4,
+      maxHp: 12 + bossKills * 4,
+      moveTimer: 0, shootTimer: 0,
+      phase: 1, orbitAngle: 0
+    };
+  }
+
+  function spawnPowerup() {
+    let x = Math.floor(Math.random() * COLS);
+    let y = Math.floor(Math.random() * (ROWS - 4)) + 2;
+    powerups.push({ x, y, pulse: 0, lifeTime: 250, type: 'shield' });
+  }
+
+  function spawnStar() {
+    let x = Math.floor(Math.random() * COLS);
+    let y = Math.floor(Math.random() * (ROWS - 4)) + 2;
+    stars.push({ x, y, pulse: 0, lifeTime: 300 });
+  }
+
+  function hitPlayer() {
+    sound.playExplosion();
+    // لول ۲: اول لول داون می‌شه بدون از دست دادن جان
+    if (playerLevel === 2) {
+      playerLevel = 1;
+      player.invincible = 100;
+      flashFrames = 12;
+      // دشمنان موجود به hp=1 برمی‌گردن
+      enemies.forEach(e => { e.hp = 1; });
+      updateUI();
+      return;
+    }
+    player.lives--;
+    if (player.lives <= 0) {
+      state = 'over'; deathAnim = 30;
+      if (loopTimer) clearInterval(loopTimer); loopTimer = null;
+      if (score > best) { best = score; localStorage.setItem('void_best', best); }
+      const goS = document.getElementById('goScore');
+      goS.innerHTML = `SCORE <b>${score}</b> &nbsp; BEST <b>${best}</b>`;
+      setTimeout(() => { document.getElementById('gameOverScreen').classList.remove('hidden'); }, 900);
+      return;
+    }
+    player.invincible = 80;
+    updateUI();
+  }
+
+  // =========== رسم کشتی بازیکن ===========
+  function drawShip(cx, cy, angle, color, glowColor, isPlayer, level) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle + Math.PI / 2 + (isPlayer ? 0 : Math.PI));
+    if (glowColor) {
+      ctx.shadowColor = glowColor;
+      ctx.shadowBlur = isPlayer ? 14 : 8;
+    }
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = isPlayer ? 1.5 : 1.2;
+
+    if (isPlayer && level === 2) {
+      // کشتی سطح ۲ - بزرگ‌تر و پیچیده‌تر
+      ctx.beginPath();
+      ctx.moveTo(0, -11);
+      ctx.lineTo(8, 7);
+      ctx.lineTo(4, 4);
+      ctx.lineTo(0, 6);
+      ctx.lineTo(-4, 4);
+      ctx.lineTo(-8, 7);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.globalAlpha = 0.2;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      // بال‌های اضافی
+      ctx.beginPath();
+      ctx.moveTo(5, 0);
+      ctx.lineTo(12, 6);
+      ctx.lineTo(8, 4);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-5, 0);
+      ctx.lineTo(-12, 6);
+      ctx.lineTo(-8, 4);
+      ctx.stroke();
+      // موتور
+      ctx.strokeStyle = 'rgba(255,215,0,0.8)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-3, 6); ctx.lineTo(3, 6); ctx.stroke();
+    } else if (isPlayer) {
+      // کشتی پایه
+      ctx.beginPath();
+      ctx.moveTo(0, -10);
+      ctx.lineTo(7, 7);
+      ctx.lineTo(3, 4);
+      ctx.lineTo(0, 5);
+      ctx.lineTo(-3, 4);
+      ctx.lineTo(-7, 7);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.globalAlpha = 0.15;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      // موتور
+      ctx.strokeStyle = 'rgba(0,229,255,0.7)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(-2.5, 5); ctx.lineTo(2.5, 5); ctx.stroke();
+    } else {
+      // دشمن - شکل هلالی/بیگانه
+      ctx.beginPath();
+      ctx.moveTo(0, 9);
+      ctx.lineTo(-7, -5);
+      ctx.lineTo(-3, -2);
+      ctx.lineTo(0, -7);
+      ctx.lineTo(3, -2);
+      ctx.lineTo(7, -5);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.globalAlpha = 0.18;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+
+  // رسم باس (کشتی مادر)
+  function drawBoss(gx, gy, angle, hpRatio) {
+    const cx = gx * CELL + CELL / 2, cy = gy * CELL + CELL / 2;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.shadowColor = C.bossGlow; ctx.shadowBlur = 20;
+    const pulse = 0.85 + Math.sin(frameCount * 0.1) * 0.15;
+    ctx.strokeStyle = `rgba(200,196,184,${0.65 + pulse * 0.3})`;
+    ctx.lineWidth = 1.8;
+    // بدنه اصلی - شش‌ضلعی
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 - Math.PI / 6;
+      const r = 20 * pulse;
+      i === 0 ? ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r) : ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    ctx.closePath();
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(168,164,154,0.06)'; ctx.fill();
+    // حلقه داخلی
+    ctx.beginPath();
+    ctx.arc(0, 0, 10 * pulse, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(168,164,154,${0.45 + pulse * 0.3})`;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    // توپ‌های گوشه
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + frameCount * 0.04;
+      ctx.fillStyle = `rgba(200,196,184,${0.65 + pulse * 0.3})`;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * 17, Math.sin(a) * 17, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // نوار HP
+    ctx.fillStyle = 'rgba(80,78,70,0.3)';
+    ctx.fillRect(-18, 24, 36, 4);
+    ctx.fillStyle = `rgba(${Math.floor(120+100*hpRatio)},${Math.floor(116+96*hpRatio)},${Math.floor(106+76*hpRatio)},0.9)`;
+    ctx.fillRect(-18, 24, 36 * hpRatio, 4);
+    ctx.restore();
+  }
+
+  // سپر
+  function drawShield(gx, gy) {
+    const cx = gx * CELL + CELL / 2, cy = gy * CELL + CELL / 2;
+    ctx.save();
+    ctx.shadowColor = C.shieldBorder; ctx.shadowBlur = 12;
+    ctx.strokeStyle = C.shieldBorder; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, CELL * 0.72 + Math.sin(frameCount * 0.15) * 2, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = C.shieldColor; ctx.fill();
+    ctx.restore();
+  }
+
+  // آیتم سپر
+  function drawPowerup(gx, gy, pulse) {
+    const cx = gx * CELL + CELL / 2, cy = gy * CELL + CELL / 2;
+    const p = 0.7 + Math.sin(pulse * 0.12) * 0.3;
+    ctx.save();
+    ctx.shadowColor = 'rgba(232,228,216,0.6)'; ctx.shadowBlur = 10;
+    ctx.strokeStyle = `rgba(232,228,216,${p})`;
+    ctx.lineWidth = 1.2;
+    // لوزی
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 7 * p);
+    ctx.lineTo(cx + 5 * p, cy);
+    ctx.lineTo(cx, cy + 7 * p);
+    ctx.lineTo(cx - 5 * p, cy);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.fillStyle = `rgba(168,164,154,0.08)`; ctx.fill();
+    ctx.fillStyle = `rgba(232,228,216,${p})`;
+    ctx.font = `${Math.floor(8 * p)}px "Share Tech Mono", monospace`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('◈', cx, cy);
+    ctx.restore();
+  }
+
+  // ستاره آپگرید
+  function drawStar(gx, gy, pulse) {
+    const cx = gx * CELL + CELL / 2, cy = gy * CELL + CELL / 2;
+    const p = 0.7 + Math.sin(pulse * 0.12) * 0.3;
+    ctx.save();
+    ctx.shadowColor = C.starGlow; ctx.shadowBlur = 12;
+    ctx.fillStyle = `rgba(212,200,144,${p})`;
+    ctx.font = `${Math.floor(12 * p)}px "Share Tech Mono", monospace`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('★', cx, cy);
+    ctx.restore();
+  }
+
+  // =========== منطق بازی ===========
+  function tryMove(newDir) {
+    if (state !== 'running') return;
+    if (player.dir === newDir) {
+      const d = DIR[newDir];
+      const nx = player.x + d.x, ny = player.y + d.y;
+      if (nx >= 0 && nx < COLS && ny >= 0 && ny < ROWS) {
+        player.x = nx; player.y = ny;
+        if (frameCount - lastMoveFrame > 6) { sound.playThrust(); lastMoveFrame = frameCount; }
+      }
+    } else {
+      player.dir = newDir;
+      if (frameCount - lastMoveFrame > 6) { sound.playThrust(); lastMoveFrame = frameCount; }
+    }
+  }
+
+  function fireLaser() {
+    if (state !== 'running') return;
+    if (laserBeams.length >= 1) return;
+    sound.playLaser();
+    const d = DIR[player.dir];
+    let endX = player.x, endY = player.y;
+    let cx2 = player.x + d.x, cy2 = player.y + d.y;
+    while (cx2 >= 0 && cx2 < COLS && cy2 >= 0 && cy2 < ROWS) {
+      endX = cx2; endY = cy2;
+      const ei = enemies.findIndex(e => e.x === cx2 && e.y === cy2);
+      if (ei !== -1) {
+        const enemy = enemies[ei];
+        enemy.hp--;
+        if (enemy.hp <= 0) {
+          explosions.push({ x: enemy.x, y: enemy.y, frame: 0, maxFrame: 18 });
+          score++; killsSinceBoss++;
+          if (score > best) { best = score; localStorage.setItem('void_best', best); }
+          flashFrames = 6;
+          spawnInterval = Math.max(40, 100 - Math.floor(score / 3) * 8);
+          enemies.splice(ei, 1);
+          if (!nukeReady) { nukeCharge = Math.min(NUKE_REQUIRED, nukeCharge+1); if (nukeCharge >= NUKE_REQUIRED) { nukeReady = true; sound.playNukeReady(); } }
+          updateUI();
+        } else explosions.push({ x: enemy.x, y: enemy.y, frame: 0, maxFrame: 8 });
+        sound.playExplosion();
+      }
+      if (boss && boss.x === cx2 && boss.y === cy2) {
+        boss.hp--;
+        explosions.push({ x: boss.x, y: boss.y, frame: 0, maxFrame: boss.hp <= 0 ? 28 : 10 });
+        if (boss.hp <= 0) {
+          bossKills++; killsSinceBoss = 0; score += 5;
+          if (score > best) { best = score; localStorage.setItem('void_best', best); }
+          flashFrames = 16; updateUI(); boss = null;
+        }
+        sound.playExplosion();
+      }
+      cx2 += d.x; cy2 += d.y;
+    }
+    laserBeams.push({
+      x1: player.x * CELL + CELL / 2 + d.x * CELL * 0.5,
+      y1: player.y * CELL + CELL / 2 + d.y * CELL * 0.5,
+      x2: endX * CELL + CELL / 2 + d.x * CELL * 0.5,
+      y2: endY * CELL + CELL / 2 + d.y * CELL * 0.5,
+      dir: player.dir, frame: 0, maxFrame: 8
+    });
+  }
+
+  function fireBullet() {
+    if (state !== 'running') return;
+    if (playerLevel === 2) { fireLaser(); return; }
+    if (bullets.length >= 3) return;
+    sound.playFire();
+    bullets.push({ x: player.x, y: player.y, dir: player.dir });
+  }
+
+  function fireNuke() {
+    if (state !== 'running' || !nukeReady) return;
+    nukeReady = false; nukeCharge = 0;
+    sound.playNukeExplosion();
+    nukeAnim = { frame: 0, maxFrame: 70 };
+    updateNukeUI();
+    setTimeout(() => {
+      const killed = enemies.length;
+      enemies.forEach(e => explosions.push({ x: e.x, y: e.y, frame: 0, maxFrame: 28 }));
+      score += killed; killsSinceBoss += killed;
+      enemies = [];
+      if (boss) {
+        explosions.push({ x: boss.x, y: boss.y, frame: 0, maxFrame: 40 });
+        score += 5; bossKills++; killsSinceBoss = 0; boss = null;
+      }
+      enemyBullets = [];
+      if (score > best) { best = score; localStorage.setItem('void_best', best); }
+      updateUI();
+    }, 350);
+  }
+
+  function step() {
+    frameCount++;
+
+    // حرکت گلوله‌های بازیکن
+    bullets = bullets.filter(b => {
+      b.x += DIR[b.dir].x; b.y += DIR[b.dir].y;
+      if (b.x < 0 || b.x >= COLS || b.y < 0 || b.y >= ROWS) return false;
+      const hi = enemies.findIndex(e => e.x === b.x && e.y === b.y);
+      if (hi !== -1) {
+        const e = enemies[hi]; e.hp--;
+        if (e.hp <= 0) {
+          explosions.push({ x: b.x, y: b.y, frame: 0, maxFrame: 18 });
+          enemies.splice(hi, 1); score++; killsSinceBoss++;
+          if (score > best) { best = score; localStorage.setItem('void_best', best); }
+          flashFrames = 8;
+          spawnInterval = Math.max(40, 100 - Math.floor(score / 3) * 8);
+          sound.playExplosion();
+          if (!nukeReady) { nukeCharge = Math.min(NUKE_REQUIRED, nukeCharge+1); if (nukeCharge >= NUKE_REQUIRED) { nukeReady = true; sound.playNukeReady(); } }
+          updateUI();
+        } else {
+          explosions.push({ x: b.x, y: b.y, frame: 0, maxFrame: 8 });
+          sound.playHit();
+        }
+        return false;
+      }
+      if (boss && b.x === boss.x && b.y === boss.y) {
+        boss.hp--;
+        explosions.push({ x: b.x, y: b.y, frame: 0, maxFrame: boss.hp <= 0 ? 28 : 10 });
+        if (boss.hp <= 0) {
+          bossKills++; killsSinceBoss = 0; score += 5;
+          if (score > best) { best = score; localStorage.setItem('void_best', best); }
+          flashFrames = 16; updateUI(); boss = null;
+        }
+        sound.playExplosion(); return false;
+      }
+      return true;
+    });
+
+    // گلوله‌های دشمن
+    enemyBullets = enemyBullets.filter(b => {
+      b.x += DIR[b.dir].x; b.y += DIR[b.dir].y;
+      if (b.x < 0 || b.x >= COLS || b.y < 0 || b.y >= ROWS) return false;
+      if (b.x === player.x && b.y === player.y && player.invincible === 0) {
+        if (player.shieldTimer > 0) {
+          explosions.push({ x: b.x, y: b.y, frame: 0, maxFrame: 12 }); return false;
+        }
+        explosions.push({ x: b.x, y: b.y, frame: 0, maxFrame: 20 });
+        hitPlayer(); return false;
+      }
+      return true;
+    });
+
+    // حرکت دشمنان
+    enemies.forEach(e => {
+      e.moveTimer++; e.shootTimer++;
+      const moveSpeed = Math.max(14, 32 - Math.floor(score / 5) * 3);
+      // جهت کشتی همیشه رو به بازیکن
+      const edx = player.x - e.x, edy = player.y - e.y;
+      e.dir = Math.abs(edx) > Math.abs(edy)
+        ? (edx > 0 ? 'RIGHT' : 'LEFT')
+        : (edy > 0 ? 'DOWN' : 'UP');
+
+      if (e.moveTimer >= moveSpeed) {
+        e.moveTimer = 0;
+        if (e.type === 'zigzag') {
+          if (Math.random() < 0.3) e.zigDir *= -1;
+          const nx = e.x + e.zigDir, ny = e.y + 1;
+          const blocked = enemies.some(o => o !== e && o.x === nx && o.y === ny);
+          if (nx >= 0 && nx < COLS && ny < ROWS && !blocked) {
+            e.x = nx; e.y = ny;
+          } else {
+            e.zigDir *= -1;
+            const nx2 = e.x + e.zigDir;
+            if (nx2 >= 0 && nx2 < COLS) e.x = nx2;
+          }
+        } else {
+          const nx = e.x + DIR[e.dir].x, ny = e.y + DIR[e.dir].y;
+          const blocked = enemies.some(o => o !== e && o.x === nx && o.y === ny);
+          if (nx >= 0 && nx < COLS && ny >= 0 && ny < ROWS && !blocked) { e.x = nx; e.y = ny; }
+        }
+        if (e.x === player.x && e.y === player.y && player.invincible === 0) {
+          if (player.shieldTimer > 0) explosions.push({ x: e.x, y: e.y, frame: 0, maxFrame: 12 });
+          else { explosions.push({ x: e.x, y: e.y, frame: 0, maxFrame: 20 }); hitPlayer(); }
+        }
+      }
+      const shootSpeed = Math.max(50, enemyShootInterval - Math.floor(score / 4) * 8);
+      if (e.shootTimer >= shootSpeed) {
+        e.shootTimer = 0;
+        // همیشه از نوک مثلث شلیک می‌کنه
+        enemyBullets.push({ x: e.x, y: e.y, dir: e.dir });
+      }
+    });
+
+    // باس
+    if (boss) {
+      boss.moveTimer++; boss.shootTimer++;
+      boss.phase = boss.hp <= boss.maxHp / 2 ? 2 : 1;
+      const moveSpeed = boss.phase === 2 ? 16 : 25;
+      if (boss.moveTimer >= moveSpeed) {
+        boss.moveTimer = 0;
+        const dx = player.x - boss.x, dy = player.y - boss.y;
+        boss.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'RIGHT' : 'LEFT') : (dy > 0 ? 'DOWN' : 'UP');
+        const nx = boss.x + DIR[boss.dir].x, ny = boss.y + DIR[boss.dir].y;
+        if (nx >= 1 && nx < COLS - 1 && ny >= 1 && ny < ROWS - 1) { boss.x = nx; boss.y = ny; }
+        if (boss.x === player.x && boss.y === player.y && player.invincible === 0) {
+          if (player.shieldTimer > 0) explosions.push({ x: boss.x, y: boss.y, frame: 0, maxFrame: 14 });
+          else { explosions.push({ x: boss.x, y: boss.y, frame: 0, maxFrame: 20 }); hitPlayer(); }
+        }
+      }
+      const shootSpeed = boss.phase === 2 ? 28 : 48;
+      if (boss.shootTimer >= shootSpeed) {
+        boss.shootTimer = 0;
+        const dirs = boss.phase === 2
+          ? ['UP', 'DOWN', 'LEFT', 'RIGHT', 'UP', 'DOWN'] // سالوو بیشتر در فاز ۲
+          : [boss.dir];
+        dirs.forEach(sd => enemyBullets.push({ x: boss.x, y: boss.y, dir: sd }));
+      }
+    }
+
+    if (!boss && killsSinceBoss >= BOSS_TRIGGER) spawnBoss();
+
+    // powerups
+    powerups = powerups.filter(a => {
+      a.pulse++; a.lifeTime--;
+      if (a.x === player.x && a.y === player.y) {
+        player.shieldTimer = SHIELD_DURATION;
+        sound.playShieldPickup(); return false;
+      }
+      return a.lifeTime > 0;
+    });
+    stars = stars.filter(s => {
+      s.pulse++; s.lifeTime--;
+      if (s.x === player.x && s.y === player.y && playerLevel === 1) {
+        playerLevel = 2;
+        enemies.forEach(e => { e.hp = 2; });
+        sound.playLevelUp(); sound.playWarp(); return false;
+      }
+      return s.lifeTime > 0;
+    });
+
+    if (powerups.length === 0 && frameCount % (Math.floor(Math.random() * 80) + 160) === 0) spawnPowerup();
+    if (playerLevel === 1 && stars.length === 0 && frameCount > 60 && frameCount % (Math.floor(Math.random() * 100) + 200) === 0) spawnStar();
+    if (frameCount % spawnInterval === 0) {
+      const maxEnemies = Math.min(8, 3 + Math.floor(score / 4));
+      if (enemies.length < maxEnemies) spawnEnemy();
+    }
+    laserBeams = laserBeams.filter(lb => { lb.frame++; return lb.frame < lb.maxFrame; });
+    explosions = explosions.filter(e => { e.frame++; return e.frame < e.maxFrame; });
+    if (nukeAnim) { nukeAnim.frame++; if (nukeAnim.frame >= nukeAnim.maxFrame) nukeAnim = null; }
+    if (player.invincible > 0) player.invincible--;
+    if (player.shieldTimer > 0) player.shieldTimer--;
+    draw();
+  }
+
+  function draw() {
+    // پس‌زمینه
+    ctx.fillStyle = C.bg;
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+    // ستاره‌های پارالاکس متحرک
+    STAR_LAYERS.forEach(layer => {
+      layer.stars.forEach(s => {
+        s.y += layer.speed;
+        if (s.y > CANVAS_H + 2) { s.y = -2; s.x = Math.random() * CANVAS_W; }
+        s.twinkle += 0.025 + layer.speed * 0.01;
+        const a = s.alpha + Math.sin(s.twinkle) * 0.12;
+        ctx.fillStyle = `rgba(232,228,216,${Math.max(0,a)})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    });
+    // شهاب‌ها
+    meteors.forEach(m => {
+      if (m.timer > 0) { m.timer--; return; }
+      m.y += m.speed * 2.5;
+      m.x -= m.speed * 0.4;
+      m.alpha = Math.min(1, m.alpha + 0.08);
+      if (m.y > CANVAS_H + 10 || m.x < -10) {
+        m.x = Math.random() * CANVAS_W + 50;
+        m.y = -10;
+        m.alpha = 0;
+        m.timer = Math.floor(Math.random() * 280 + 80);
+        m.speed = Math.random() * 1.8 + 1.2;
+        m.len = Math.random() * 40 + 20;
+      }
+      ctx.save();
+      const mg = ctx.createLinearGradient(m.x, m.y, m.x + m.len*0.35, m.y - m.len);
+      mg.addColorStop(0, `rgba(232,228,216,${m.alpha * 0.85})`);
+      mg.addColorStop(0.4, `rgba(168,164,154,${m.alpha * 0.35})`);
+      mg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.strokeStyle = mg;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(m.x, m.y);
+      ctx.lineTo(m.x + m.len*0.35, m.y - m.len);
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // سحابی‌های مبهم
+    const t = frameCount * 0.002;
+    ctx.save();
+    ctx.globalAlpha = 0.025;
+    const grad = ctx.createRadialGradient(
+      CANVAS_W * 0.3 + Math.sin(t) * 30, CANVAS_H * 0.3, 0,
+      CANVAS_W * 0.3, CANVAS_H * 0.3, 180
+    );
+    grad.addColorStop(0, 'rgba(200,196,184,1)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    ctx.globalAlpha = 0.02;
+    const grad2 = ctx.createRadialGradient(
+      CANVAS_W * 0.7, CANVAS_H * 0.6 + Math.cos(t) * 20, 0,
+      CANVAS_W * 0.7, CANVAS_H * 0.6, 150
+    );
+    grad2.addColorStop(0, 'rgba(168,164,154,1)');
+    grad2.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grad2;
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    ctx.restore();
+
+    // نقاط گرید
+    ctx.fillStyle = C.gridDot;
+    for (let x = 0; x < COLS; x++)
+      for (let y = 0; y < ROWS; y++)
+        ctx.fillRect(x * CELL + CELL / 2 - 0.5, y * CELL + CELL / 2 - 0.5, 1, 1);
+
+    // انفجارها
+    explosions.forEach(e => {
+      const progress = e.frame / e.maxFrame, radius = CELL * 0.9 * progress, alpha = 1 - progress;
+      for (let r = 0; r < 3; r++) {
+        const rr = radius * (r + 1) / 3;
+        ctx.beginPath();
+        ctx.arc(e.x * CELL + CELL / 2, e.y * CELL + CELL / 2, rr, 0, Math.PI * 2);
+        // رنگ فسفری برای انفجار رترو
+        const rc = r === 0 ? `rgba(232,228,216,${alpha * 0.75})` : `rgba(168,164,154,${alpha * (1 - r / 3)})`;
+        ctx.strokeStyle = rc;
+        ctx.lineWidth = 1.5; ctx.stroke();
+      }
+      if (progress < 0.25) {
+        ctx.fillStyle = `rgba(232,228,216,${(0.25 - progress) / 0.25 * 0.45})`;
+        ctx.fillRect(e.x * CELL + 4, e.y * CELL + 4, CELL - 8, CELL - 8);
+      }
+    });
+
+    // گلوله‌های دشمن
+    enemyBullets.forEach(b => {
+      const bx = b.x * CELL + CELL / 2, by = b.y * CELL + CELL / 2;
+      ctx.shadowColor = C.enemyBulletGlow; ctx.shadowBlur = 8;
+      ctx.fillStyle = C.enemyBullet;
+      ctx.beginPath(); ctx.arc(bx, by, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+    });
+
+    // گلوله‌های بازیکن
+    bullets.forEach(b => {
+      const bx = b.x * CELL + CELL / 2, by = b.y * CELL + CELL / 2;
+      ctx.shadowColor = C.bulletGlow; ctx.shadowBlur = 10;
+      ctx.fillStyle = C.bullet;
+      ctx.beginPath(); ctx.arc(bx, by, 2.5, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+    });
+
+    // دشمنان
+    enemies.forEach(e => {
+      const pulse = 0.8 + Math.sin(frameCount * 0.12 + e.x * 0.5) * 0.2;
+      const isDamaged = e.hp < (playerLevel === 2 ? 2 : 1);
+      const color = isDamaged ? `rgba(168,164,154,${pulse * 0.7})` : `rgba(136,132,124,${pulse})`;
+      const glow = isDamaged ? 'rgba(200,196,184,0.4)' : 'rgba(136,132,124,0.3)';
+      drawShip(e.x * CELL + CELL / 2, e.y * CELL + CELL / 2, DIR[e.dir].angle, color, glow, false, 1);
+    });
+
+    // باس
+    if (boss) {
+      ctx.fillStyle = `rgba(168,164,154,${0.04 + Math.sin(frameCount * 0.1) * 0.03})`;
+      ctx.fillRect((boss.x - 1) * CELL, (boss.y - 1) * CELL, CELL * 3, CELL * 3);
+      drawBoss(boss.x, boss.y, DIR[boss.dir].angle, boss.hp / boss.maxHp);
+    }
+
+    // آیتم‌ها
+    powerups.forEach(a => drawPowerup(a.x, a.y, a.pulse));
+    stars.forEach(s => drawStar(s.x, s.y, s.pulse));
+
+    // لیزر
+    laserBeams.forEach(lb => {
+      const progress = lb.frame / lb.maxFrame, alpha = 1 - progress;
+      const coreW = 2.5 * (1 - progress * 0.5), glowW = 12 * (1 - progress * 0.6);
+      ctx.save(); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(lb.x1, lb.y1); ctx.lineTo(lb.x2, lb.y2);
+      ctx.strokeStyle = `rgba(212,200,144,${alpha * 0.25})`; ctx.lineWidth = glowW; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(lb.x1, lb.y1); ctx.lineTo(lb.x2, lb.y2);
+      ctx.strokeStyle = `rgba(212,200,144,${alpha * 0.75})`; ctx.lineWidth = coreW + 2; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(lb.x1, lb.y1); ctx.lineTo(lb.x2, lb.y2);
+      ctx.strokeStyle = `rgba(232,228,216,${alpha})`;
+      ctx.lineWidth = coreW; ctx.shadowColor = C.laserGlow; ctx.shadowBlur = 14; ctx.stroke();
+      ctx.restore();
+    });
+
+    // سپر
+    if (player.shieldTimer > 0 && state !== 'over') drawShield(player.x, player.y);
+
+    // بازیکن
+    const showPlayer = player.invincible === 0 || (Math.floor(frameCount / 3) % 2 === 0);
+    if (showPlayer && state !== 'over') {
+      drawShip(
+        player.x * CELL + CELL / 2, player.y * CELL + CELL / 2,
+        DIR[player.dir].angle,
+        playerLevel === 2 ? C.playerLvl2 : C.player,
+        playerLevel === 2 ? C.playerLvl2Glow : C.playerGlow,
+        true, playerLevel
+      );
+      // جرقه موتور (ترست)
+      if (frameCount - lastMoveFrame < 8 && state !== 'over') {
+        const d = DIR[player.dir];
+        const ex = player.x * CELL + CELL / 2 - d.x * CELL * 0.4;
+        const ey = player.y * CELL + CELL / 2 - d.y * CELL * 0.4;
+        ctx.save();
+        ctx.shadowColor = playerLevel === 2 ? C.playerLvl2Glow : C.playerGlow;
+        ctx.shadowBlur = 8;
+        for (let i = 0; i < 4; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const dist = Math.random() * 6 + 2;
+          const alpha = 0.8 - (frameCount - lastMoveFrame) / 8 * 0.8;
+          ctx.fillStyle = playerLevel === 2
+            ? `rgba(212,200,144,${alpha})`
+            : `rgba(232,228,216,${alpha})`;
+          ctx.beginPath();
+          ctx.arc(ex + Math.cos(angle) * dist, ey + Math.sin(angle) * dist, 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    // نشانگر سطح
+    if (playerLevel === 2 && state !== 'over') {
+      ctx.save();
+      ctx.font = 'bold 7px "Share Tech Mono", monospace';
+      ctx.fillStyle = C.star;
+      ctx.textAlign = 'center';
+      ctx.shadowColor = C.starGlow; ctx.shadowBlur = 6;
+      ctx.fillText('★ LVL 2', player.x * CELL + CELL / 2, player.y * CELL - 13);
+      ctx.restore();
+    }
+    if (player.shieldTimer > 0 && state !== 'over') {
+      ctx.save();
+      ctx.font = '8px "Share Tech Mono", monospace';
+      ctx.fillStyle = 'rgba(232,228,216,0.85)';
+      ctx.textAlign = 'center';
+      ctx.fillText('SHIELD ' + Math.ceil(player.shieldTimer / 20) + 's', player.x * CELL + CELL / 2, player.y * CELL - 13);
+      ctx.restore();
+    }
+
+    // محو مرگ
+    if (state === 'over' && deathAnim > 0) {
+      const alpha = Math.max(0, 1 - deathAnim / 30);
+      ctx.fillStyle = `rgba(10,10,8,${1 - alpha})`;
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    }
+    if (flashFrames > 0) {
+      ctx.fillStyle = `rgba(232,228,216,${(flashFrames / 8) * 0.07})`;
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+      flashFrames--;
+    }
+
+    // انیمیشن انفجار اتمی
+    if (nukeAnim) {
+      const p = nukeAnim.frame / nukeAnim.maxFrame;
+      const alpha = p < 0.5 ? 1 : 1 - (p-0.5)*2;
+      const maxR = Math.sqrt(CANVAS_W*CANVAS_W + CANVAS_H*CANVAS_H) * 0.8;
+      const r = maxR * Math.min(1, p * 2.2);
+      const pcx = player.x * CELL + CELL/2, pcy = player.y * CELL + CELL/2;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const gr = ctx.createRadialGradient(pcx,pcy,0,pcx,pcy,r);
+      gr.addColorStop(0,   `rgba(240,236,224,${alpha*0.85})`);
+      gr.addColorStop(0.12,`rgba(200,196,180,${alpha*0.75})`);
+      gr.addColorStop(0.35,`rgba(140,136,124,${alpha*0.5})`);
+      gr.addColorStop(0.7, `rgba(80,78,70,${alpha*0.2})`);
+      gr.addColorStop(1,   'rgba(0,0,0,0)');
+      ctx.fillStyle = gr;
+      ctx.beginPath(); ctx.arc(pcx,pcy,r,0,Math.PI*2); ctx.fill();
+      ctx.restore();
+      // حلقه‌های شوک
+      for (let ring=0;ring<5;ring++) {
+        const rr = r*(0.2+ring*0.18);
+        const ra = alpha*(1-ring*0.18);
+        ctx.save();
+        ctx.strokeStyle=`rgba(${200-ring*20},${196-ring*20},${180-ring*20},${ra*0.65})`;
+        ctx.lineWidth=4-ring*0.5;
+        ctx.shadowColor='rgba(200,196,180,0.5)'; ctx.shadowBlur=18;
+        ctx.beginPath(); ctx.arc(pcx,pcy,rr,0,Math.PI*2); ctx.stroke();
+        ctx.restore();
+      }
+      // متن
+      if (p < 0.65) {
+        const ta = p < 0.25 ? p/0.25 : p < 0.5 ? 1 : 1-(p-0.5)/0.15;
+        ctx.save();
+        ctx.font = `bold ${Math.floor(26+p*12)}px "Share Tech Mono",monospace`;
+        ctx.fillStyle = `rgba(232,228,216,${Math.max(0,ta)})`;
+        ctx.shadowColor = 'rgba(200,196,180,0.9)'; ctx.shadowBlur = 24;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('☢  NUKE  ☢', CANVAS_W/2, CANVAS_H/2);
+        ctx.restore();
+      }
+    }
+  }
+
+  // =========== کنترل‌ها ===========
+  document.addEventListener('keydown', e => {
+    if (e.key === ' ') {
+      e.preventDefault();
+      if (state === 'start') startGame();
+      else if (state === 'running') fireBullet();
+      else if (state === 'paused') togglePause();
+    } else if (e.key === 'Escape') {
+      if (state === 'running' || state === 'paused') togglePause();
+    } else if (keyMap[e.key] || keyMap[e.key.toLowerCase()]) {
+      e.preventDefault();
+      (keyMap[e.key] || keyMap[e.key.toLowerCase()])();
+    }
+  });
+  const keyMap = {
+    ArrowUp: () => tryMove('UP'), ArrowDown: () => tryMove('DOWN'),
+    ArrowLeft: () => tryMove('LEFT'), ArrowRight: () => tryMove('RIGHT'),
+    w: () => tryMove('UP'), s: () => tryMove('DOWN'),
+    a: () => tryMove('LEFT'), d: () => tryMove('RIGHT'),
+    b: () => { if (state === 'running' && nukeReady) fireNuke(); }
+  };
+
+  // D-Pad directions
+  document.querySelectorAll('.gb-dir').forEach(btn => {
+    const h = () => {
+      if (state === 'start') startGame();
+      else if (state === 'running') {
+        const m = btn.dataset.dir;
+        if (m) tryMove(m);
+      }
+    };
+    btn.addEventListener('touchstart', e => { e.preventDefault(); h(); }, { passive: false });
+    btn.addEventListener('click', h);
+  });
+
+  // A = FIRE
+  const btnA = document.getElementById('btnA');
+  btnA.addEventListener('touchstart', e => { e.preventDefault(); fireBullet(); }, { passive: false });
+  btnA.addEventListener('click', fireBullet);
+
+  // B = NUKE when ready, else fire / start
+  const btnB = document.getElementById('btnB');
+  btnB.addEventListener('touchstart', e => { e.preventDefault();
+    if (state === 'start') startGame(); else if (nukeReady) fireNuke(); else fireBullet();
+  }, { passive: false });
+  btnB.addEventListener('click', () => { if (state === 'start') startGame(); else if (nukeReady) fireNuke(); else fireBullet(); });
+
+  // START pad button
+  const btnStartPad = document.getElementById('btnStartPad');
+  btnStartPad.addEventListener('touchstart', e => { e.preventDefault();
+    if (state === 'start') startGame(); else togglePause();
+  }, { passive: false });
+  btnStartPad.addEventListener('click', () => {
+    if (state === 'start') startGame(); else togglePause();
+  });
+
+  // SELECT = nothing special for now
+  document.getElementById('btnSelect').addEventListener('click', () => {});
+
+  function startGame() {
+    ['startScreen', 'gameOverScreen', 'pauseScreen'].forEach(id =>
+      document.getElementById(id).classList.add('hidden'));
+    initGame(); state = 'running';
+    if (loopTimer) clearInterval(loopTimer);
+    loopTimer = setInterval(step, 50);
+    draw();
+  }
+
+  function togglePause() {
+    if (state === 'running') {
+      state = 'paused';
+      if (loopTimer) clearInterval(loopTimer); loopTimer = null;
+      document.getElementById('pauseScreen').classList.remove('hidden');
+    } else if (state === 'paused') {
+      state = 'running';
+      document.getElementById('pauseScreen').classList.add('hidden');
+      loopTimer = setInterval(step, 50);
+    }
+  }
+
+  document.getElementById('btnStart').addEventListener('click', startGame);
+  document.getElementById('btnRestart').addEventListener('click', startGame);
+
+  // touch swipe روی canvas
+  let tx0, ty0;
+  cv.addEventListener('touchstart', e => { tx0 = e.touches[0].clientX; ty0 = e.touches[0].clientY; }, { passive: true });
+  cv.addEventListener('touchend', e => {
+    if (tx0 == null) return;
+    const dx = e.changedTouches[0].clientX - tx0, dy = e.changedTouches[0].clientY - ty0;
+    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) fireBullet();
+    else if (state === 'running') {
+      if (Math.abs(dx) > Math.abs(dy)) player.dir = dx > 0 ? 'RIGHT' : 'LEFT';
+      else player.dir = dy > 0 ? 'DOWN' : 'UP';
+    }
+    tx0 = ty0 = null;
+  }, { passive: true });
+
+  initGame(); updateUI(); draw();
+  const idleAnim = setInterval(() => {
+    if (state === 'start') { frameCount++; draw(); }
+    else clearInterval(idleAnim);
+  }, 50);
+})();
+</script>
+</body>
+</html>

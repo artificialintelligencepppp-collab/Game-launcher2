@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SNAKE·LADDER — TACTICAL GRID</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink-bg:      #0a0a08;
+    --ink-deep:    #111110;
+    --ink-surface: #202020;
+    --ink-border:  #333330;
+    --ink-bright:  #555550;
+    --phosphor:    #e8e4d8;
+    --phosphor-dim:#a8a49a;
+    --phosphor-faint:#666660;
+    --phosphor-glow: rgba(232,228,216,0.12);
+    --red:         #c44;
+    /* Legacy aliases used in CSS below */
+    --device-body: #111110;
+    --btn-color:   #202020;
+    --btn-highlight:#333330;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--ink-bg);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: 'Share Tech Mono', monospace;
+    overflow: hidden;
+  }
+
+  /* CRT scanline overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0px, transparent 3px,
+      rgba(0,0,0,0.08) 3px, rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+    z-index: 100;
+  }
+
+  /* Film grain */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.025'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 99;
+  }
+
+  .device {
+    width: 340px;
+    background: var(--ink-deep);
+    border: 1px solid var(--ink-bright);
+    padding: 0;
+    box-shadow:
+      0 0 40px rgba(0,0,0,0.8),
+      0 0 1px var(--ink-bright) inset;
+    position: relative;
+    user-select: none;
+  }
+
+  .device::before { display: none; }
+
+  .brand-label {
+    text-align: left;
+    color: var(--phosphor-dim);
+    font-size: 0.62rem;
+    letter-spacing: 3px;
+    padding: 7px 12px;
+    border-bottom: 1px solid var(--ink-border);
+    background: var(--ink-surface);
+    text-transform: uppercase;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  /* Back to launcher button */
+  .back-to-launcher {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    background: transparent;
+    border: 1px solid var(--ink-border);
+    color: var(--phosphor-dim);
+    font-family: inherit;
+    font-size: 0.62rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.2s;
+  }
+  .back-to-launcher:hover {
+    border-color: var(--phosphor);
+    color: var(--phosphor);
+    background: rgba(255,255,255,0.05);
+  }
+
+  .brand-label .ttl {
+    color: var(--phosphor-faint);
+    font-size: 0.55rem;
+    letter-spacing: 2px;
+  }
+
+  .screen-bezel {
+    background: var(--ink-bg);
+    padding: 0;
+    border-bottom: 1px solid var(--ink-border);
+  }
+
+  .screen {
+    width: 100%;
+    aspect-ratio: 1 / 1.1;
+    background: var(--ink-bg);
+    border-radius: 0;
+    position: relative;
+    overflow: hidden;
+    cursor: pointer;
+  }
+
+  /* Phosphor scanlines on screen */
+  .screen::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      repeating-linear-gradient(
+        0deg,
+        rgba(0,0,0,0.06) 0px,
+        transparent 1px,
+        transparent 3px
+      );
+    pointer-events: none;
+    z-index: 10;
+    opacity: 1;
+  }
+
+  /* Subtle vignette */
+  .screen::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,0.4) 100%);
+    pointer-events: none;
+    z-index: 11;
+  }
+
+  #gameCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    image-rendering: pixelated;
+  }
+
+  #gameCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    image-rendering: pixelated;
+  }
+
+  .controls-area {
+    padding: 10px 12px 12px;
+    background: var(--ink-deep);
+    border-top: 1px solid var(--ink-border);
+  }
+
+  .controls-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 8px;
+  }
+
+  .dpad {
+    width: 80px;
+    height: 80px;
+    position: relative;
+  }
+
+  .dpad-btn {
+    position: absolute;
+    background: var(--ink-surface);
+    border: 1px solid var(--ink-border);
+    cursor: pointer;
+    color: var(--phosphor-dim);
+    font-size: 0.9rem;
+    display: flex; align-items: center; justify-content: center;
+    transition: 0.1s;
+  }
+
+  .dpad-btn:active, .dpad-btn.pressed {
+    background: var(--ink-bright);
+    color: var(--phosphor);
+  }
+
+  .dpad-center {
+    width: 26px; height: 26px;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    background: var(--ink-bg) !important;
+    border: 1px solid var(--ink-border) !important;
+  }
+
+  .dpad-up    { width: 26px; height: 26px; top: 0;    left: 50%; transform: translateX(-50%); }
+  .dpad-down  { width: 26px; height: 26px; bottom: 0;  left: 50%; transform: translateX(-50%); }
+  .dpad-left  { width: 26px; height: 26px; top: 50%;  left: 0;   transform: translateY(-50%); }
+  .dpad-right { width: 26px; height: 26px; top: 50%;  right: 0;  transform: translateY(-50%); }
+
+  .dpad-up::after    { content: '▲'; }
+  .dpad-down::after  { content: '▼'; }
+  .dpad-left::after  { content: '◄'; }
+  .dpad-right::after { content: '►'; }
+
+  .dpad-up::after, .dpad-down::after,
+  .dpad-left::after, .dpad-right::after {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+  }
+
+  .action-btns {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding-top: 8px;
+  }
+
+  .action-row {
+    display: flex;
+    gap: 6px;
+  }
+
+  .action-btn {
+    width: 36px; height: 36px;
+    border: 1px solid var(--ink-bright);
+    background: var(--ink-surface);
+    cursor: pointer;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 1px;
+    color: var(--phosphor-dim);
+    transition: 0.1s;
+  }
+
+  .action-btn:active, .action-btn.pressed {
+    background: var(--ink-bright);
+    color: var(--phosphor);
+  }
+
+  .btn-a { border-color: var(--ink-bright); }
+  .btn-b { border-color: var(--ink-border); }
+
+  .center-btns {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 4px;
+  }
+
+  .mini-btn {
+    padding: 3px 10px;
+    background: var(--ink-surface);
+    border: 1px solid var(--ink-border);
+    cursor: pointer;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.5rem;
+    letter-spacing: 2px;
+    color: var(--phosphor-faint);
+    text-transform: uppercase;
+    transition: 0.1s;
+  }
+
+  .mini-btn:active {
+    background: var(--ink-bright);
+    color: var(--phosphor);
+  }
+
+  .speaker {
+    display: flex;
+    gap: 3px;
+    align-items: center;
+  }
+
+  .speaker-hole {
+    width: 3px; height: 3px;
+    background: var(--ink-border);
+    border-radius: 50%;
+  }
+
+  .controls-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 4px;
+  }
+
+  @keyframes eink-refresh {
+    0%   { opacity: 1; }
+    5%   { opacity: 0.3; }
+    15%  { opacity: 1; }
+    100% { opacity: 1; }
+  }
+
+  .eink-flash {
+    animation: eink-refresh 0.15s ease forwards;
+  }
+
+  .score-popup {
+    position: absolute;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.55rem;
+    letter-spacing: 1px;
+    color: var(--phosphor);
+    z-index: 20;
+    pointer-events: none;
+    animation: popupAnim 1.2s ease forwards;
+    white-space: nowrap;
+    text-shadow: 0 0 8px var(--phosphor-dim);
+  }
+
+  @keyframes popupAnim {
+    0%   { opacity: 1; transform: translateY(0); }
+    100% { opacity: 0; transform: translateY(-28px); }
+  }
+</style>
+</head>
+<body>
+
+<div class="device">
+  <div class="brand-label">
+    <a class="back-to-launcher" onclick="window.location.href='GameLauncher_v2.html'">← LAUNCHER</a>
+    <div class="ttl">SNAKE·LADDER</div>
+  </div>
+
+  <div class="screen-bezel">
+    <div class="screen" id="screen">
+      <canvas id="gameCanvas"></canvas>
+    </div>
+  </div>
+
+  <div class="controls-area">
+    <div class="controls-top">
+      <div class="dpad">
+        <button class="dpad-btn dpad-up"    id="btn-up"></button>
+        <button class="dpad-btn dpad-down"  id="btn-down"></button>
+        <button class="dpad-btn dpad-left"  id="btn-left"></button>
+        <button class="dpad-btn dpad-right" id="btn-right"></button>
+        <div class="dpad-center"></div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:3px;padding-top:20px">
+        <div class="speaker">
+          <div class="speaker-hole"></div><div class="speaker-hole"></div>
+          <div class="speaker-hole"></div><div class="speaker-hole"></div>
+          <div class="speaker-hole"></div>
+        </div>
+        <div class="speaker">
+          <div class="speaker-hole"></div><div class="speaker-hole"></div>
+          <div class="speaker-hole"></div><div class="speaker-hole"></div>
+          <div class="speaker-hole"></div>
+        </div>
+        <div class="speaker">
+          <div class="speaker-hole"></div><div class="speaker-hole"></div>
+          <div class="speaker-hole"></div><div class="speaker-hole"></div>
+          <div class="speaker-hole"></div>
+        </div>
+      </div>
+
+      <div class="action-btns">
+        <div class="action-row">
+          <button class="action-btn btn-b" id="btn-b">B</button>
+          <button class="action-btn btn-a" id="btn-a">A</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls-bottom">
+      <div style="font-size:0.5rem;color:var(--phosphor-faint);letter-spacing:2px">SEL</div>
+      <div class="center-btns">
+        <button class="mini-btn" id="btn-select">SELECT</button>
+        <button class="mini-btn" id="btn-start">START</button>
+      </div>
+      <div style="font-size:0.5rem;color:var(--phosphor-faint);letter-spacing:2px">STR</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const screen = document.getElementById('screen');
+
+const C = {
+  paper:    '#0a0a08',   // dark background instead of paper
+  paperDim: '#111110',
+  ink0:     '#e8e4d8',   // phosphor bright (was dark ink)
+  ink1:     '#c8c4b8',
+  ink2:     '#a8a49a',
+  ink3:     '#888480',
+  ink4:     '#585450',
+  ink5:     '#383430',
+  accent:   '#e8e4d8',
+  white:    '#f0ece0',
+};
+
+let W, H;
+
+// ——— BOARD LAYOUT ———
+const GRID = 10; // 10x10
+let CELL, BOARD_X, BOARD_Y, BOARD_SIZE;
+
+// Snakes: head → tail (head > tail)
+const SNAKES = {
+  99: 21,
+  87: 24,
+  62: 19,
+  54: 34,
+  46: 5,
+  17: 7,
+};
+
+// Ladders: bottom → top (bottom < top)
+const LADDERS = {
+  3:  38,
+  8:  30,
+  28: 76,
+  40: 59,
+  51: 67,
+  71: 92,
+};
+
+// ——— GAME STATE ———
+let state = 'title'; // title | playing | rolling | moving | win
+let players = [
+  { pos: 0, color: C.ink0, label: '1', x: 0, y: 0, tx: 0, ty: 0 },
+  { pos: 0, color: C.ink3, label: '2', x: 0, y: 0, tx: 0, ty: 0 },
+];
+let currentPlayer = 0;
+let diceValue = 0;
+let diceAnim = 0;
+let diceAnimTimer = 0;
+let moveQueue = [];
+let moveTimer = 0;
+let moveStep = 0;
+let message = '';
+let messageTimer = 0;
+let winPlayer = -1;
+let particles = [];
+let pendingSnakeLadder = null;  // Store pending snake/ladder action
+let isProcessingSnakeLadder = false;
+
+// ——— RESIZE ———
+function resize() {
+  W = screen.clientWidth;
+  H = screen.clientHeight;
+  canvas.width = W;
+  canvas.height = H;
+
+  const hudH = 28;
+  BOARD_SIZE = Math.min(W, H - hudH) - 8;
+  BOARD_X = Math.floor((W - BOARD_SIZE) / 2);
+  BOARD_Y = hudH + 2;
+  CELL = Math.floor(BOARD_SIZE / GRID);
+
+  // Update player pixel positions
+  if (state === 'playing' || state === 'rolling' || state === 'moving' || state === 'win') {
+    players.forEach(p => {
+      const [px, py] = cellCenter(p.pos);
+      p.x = px; p.y = py;
+      p.tx = px; p.ty = py;
+    });
+  }
+}
+
+// ——— CELL UTILS ———
+// Cells 1-100, row from bottom. Even rows go right→left (snaking)
+function cellToGrid(cell) {
+  if (cell < 1 || cell > 100) return null;
+  const idx = cell - 1;
+  const row = Math.floor(idx / GRID);       // 0 = bottom
+  const col = idx % GRID;
+  const displayRow = (GRID - 1) - row;      // flip: row0=bottom → displayRow9
+  const displayCol = (row % 2 === 0) ? col : (GRID - 1 - col);
+  return { row: displayRow, col: displayCol };
+}
+
+function cellCenter(cell) {
+  if (cell === 0) {
+    // Start position — bottom left corner outside board
+    return [BOARD_X + CELL * 0.5, BOARD_Y + BOARD_SIZE + CELL * 0.5];
+  }
+  const g = cellToGrid(cell);
+  if (!g) return [BOARD_X, BOARD_Y];
+  const x = BOARD_X + g.col * CELL + CELL / 2;
+  const y = BOARD_Y + g.row * CELL + CELL / 2;
+  return [x, y];
+}
+
+// ——— INIT GAME ———
+function initGame() {
+  players.forEach(p => {
+    p.pos = 0;
+    const [px, py] = cellCenter(0);
+    p.x = px; p.y = py;
+    p.tx = px; p.ty = py;
+  });
+  currentPlayer = 0;
+  diceValue = 0;
+  diceAnim = 0;
+  moveQueue = [];
+  message = '';
+  messageTimer = 0;
+  winPlayer = -1;
+  particles = [];
+  pendingSnakeLadder = null;
+  isProcessingSnakeLadder = false;
+  state = 'playing';
+}
+
+// ——— ROLL DICE ———
+function rollDice() {
+  if (state !== 'playing') return;
+  state = 'rolling';
+  diceAnimTimer = 0;
+  diceAnim = 0;
+  setTimeout(() => {
+    diceValue = Math.floor(Math.random() * 6) + 1;
+    state = 'moving';
+    const startPos = players[currentPlayer].pos;
+    let newPos = startPos + diceValue;
+    
+    // Check if exceeds 100
+    if (newPos > 100) {
+      newPos = startPos; // Can't move beyond 100
+    }
+    
+    // Build step-by-step move queue
+    moveQueue = [];
+    if (newPos > startPos) {
+      for (let i = startPos + 1; i <= newPos; i++) {
+        moveQueue.push(i);
+      }
+    }
+    moveStep = 0;
+    moveTimer = 0;
+  }, 500);
+}
+
+// ——— APPLY SNAKE OR LADDER ———
+function applySnakeOrLadder(pos) {
+  if (SNAKES[pos] !== undefined) {
+    return { dest: SNAKES[pos], type: 'snake', message: '▼ SNAKE! ▼' };
+  }
+  if (LADDERS[pos] !== undefined) {
+    return { dest: LADDERS[pos], type: 'ladder', message: '▲ LADDER! ▲' };
+  }
+  return null;
+}
+
+// ——— UPDATE ———
+let lastTime = 0;
+function update(ts) {
+  const dt = Math.min((ts - lastTime) / 16.67, 3);
+  lastTime = ts;
+
+  if (state === 'rolling') {
+    diceAnimTimer += dt;
+    diceAnim = Math.floor(diceAnimTimer * 0.8) % 6 + 1;
+  }
+
+  if (state === 'moving') {
+    moveTimer += dt;
+    if (moveTimer > 6) { // ~100ms per cell
+      moveTimer = 0;
+      if (moveStep < moveQueue.length) {
+        // Move one step
+        players[currentPlayer].pos = moveQueue[moveStep];
+        const [px, py] = cellCenter(moveQueue[moveStep]);
+        players[currentPlayer].x = px;
+        players[currentPlayer].y = py;
+        moveStep++;
+      } else {
+        // Movement complete - check for snake or ladder
+        const finalPos = players[currentPlayer].pos;
+        
+        if (finalPos === 100) {
+          // WIN!
+          winPlayer = currentPlayer;
+          state = 'win';
+          einkFlash();
+          spawnParticles(W/2, H/2, 20, 'sparkle');
+        } else {
+          const snakeLadder = applySnakeOrLadder(finalPos);
+          if (snakeLadder && !isProcessingSnakeLadder) {
+            // Hit snake or ladder
+            isProcessingSnakeLadder = true;
+            message = snakeLadder.message;
+            messageTimer = 80;
+            einkFlash();
+            const destPos = snakeLadder.dest;
+            const [px, py] = cellCenter(destPos);
+            
+            setTimeout(() => {
+              // Apply the snake/ladder to ONLY the current player
+              players[currentPlayer].pos = destPos;
+              players[currentPlayer].x = px;
+              players[currentPlayer].y = py;
+              spawnParticles(px, py, snakeLadder.type === 'snake' ? 8 : 12, 
+                            snakeLadder.type === 'snake' ? 'crumble' : 'sparkle');
+              
+              // Check if snake/ladder leads to win
+              if (destPos === 100) {
+                winPlayer = currentPlayer;
+                state = 'win';
+                spawnParticles(W/2, H/2, 20, 'sparkle');
+              } else {
+                // After snake/ladder, next turn
+                nextTurn();
+              }
+              isProcessingSnakeLadder = false;
+            }, 600);
+          } else if (!snakeLadder) {
+            // No snake/ladder, just next turn
+            nextTurn();
+          }
+        }
+      }
+    }
+  }
+
+  if (messageTimer > 0) messageTimer -= dt;
+
+  // Particle update
+  particles.forEach(p => {
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += (p.gravity || 0.08) * dt;
+    p.life -= 0.025 * dt;
+  });
+  particles = particles.filter(p => p.life > 0);
+
+  draw();
+  requestAnimationFrame(update);
+}
+
+function nextTurn() {
+  // Only change turn if we're not processing a snake/ladder and not in win state
+  if (!isProcessingSnakeLadder && state !== 'win') {
+    currentPlayer = (currentPlayer + 1) % 2;
+    state = 'playing';
+  }
+}
+
+// ——— PARTICLES ———
+function spawnParticles(x, y, n, type) {
+  for (let i = 0; i < n; i++) {
+    particles.push({
+      x, y,
+      vx: (Math.random() - 0.5) * 5,
+      vy: -Math.random() * 4 - 1,
+      life: 1,
+      type,
+      size: type === 'sparkle' ? 3 : 2 + Math.random() * 3,
+      gravity: 0.15,
+    });
+  }
+}
+
+// ——— DRAW ———
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  if (state === 'title') drawTitle();
+  else drawGame();
+}
+
+// ——— DRAW TITLE ———
+function drawTitle() {
+  drawPaperBg();
+  const cx = W / 2;
+
+  // Dot pattern
+  ctx.fillStyle = C.ink4;
+  for (let i = 0; i < 30; i++) {
+    ctx.fillRect((i * 137 + 11) % W, (i * 97 + 7) % (H * 0.55), 1, 1);
+  }
+
+  // Decorative small board preview
+  drawMiniBoard();
+
+  // Title box
+  const bx = cx - 88, by = H * 0.06;
+  drawPixelBox(bx, by, 176, 50);
+  ctx.fillStyle = C.ink0;
+  ctx.font = '10px "Share Tech Mono"';
+  ctx.textAlign = 'center';
+  ctx.fillText('SNAKE', cx, by + 20);
+  ctx.fillText('LADDER', cx, by + 38);
+
+  ctx.fillStyle = C.ink2;
+  ctx.font = '5px "Share Tech Mono"';
+  ctx.fillText('2 PLAYER CLASSIC', cx, H * 0.53);
+
+  if (Math.floor(Date.now() / 500) % 2 === 0) {
+    ctx.fillStyle = C.ink1;
+    ctx.font = '6px "Share Tech Mono"';
+    ctx.fillText('PRESS  START', cx, H * 0.66);
+  }
+
+  ctx.fillStyle = C.ink5;
+  ctx.font = '4px "Share Tech Mono"';
+  ctx.fillText('v1.0  ©2004', cx, H - 8);
+}
+
+function drawMiniBoard() {
+  const sz = 60;
+  const bx = (W - sz) / 2;
+  const by = H * 0.7;
+  const cs = sz / 10;
+  ctx.fillStyle = C.paperDim;
+  ctx.fillRect(bx, by, sz, sz);
+  ctx.strokeStyle = C.ink4;
+  ctx.lineWidth = 0.5;
+  for (let i = 0; i <= 10; i++) {
+    ctx.beginPath(); ctx.moveTo(bx + i*cs, by); ctx.lineTo(bx + i*cs, by + sz); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(bx, by + i*cs); ctx.lineTo(bx + sz, by + i*cs); ctx.stroke();
+  }
+  // mini snake
+  ctx.strokeStyle = C.ink2;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  const [hx, hy] = cellCenter(99); const [tx, ty] = cellCenter(21);
+  // approximate mini positions
+  ctx.moveTo(bx + (hx - BOARD_X) * sz / BOARD_SIZE, by + (hy - BOARD_Y) * sz / BOARD_SIZE);
+  ctx.lineTo(bx + (tx - BOARD_X) * sz / BOARD_SIZE, by + (ty - BOARD_Y) * sz / BOARD_SIZE);
+  ctx.stroke();
+  ctx.strokeStyle = C.ink4;
+  ctx.lineWidth = 0.5;
+}
+
+// ——— DRAW GAME ———
+function drawGame() {
+  drawPaperBg();
+  drawHUD();
+  drawBoard();
+  drawSnakesAndLadders();
+  drawPlayers();
+  drawParticles();
+  if (state === 'win') drawWin();
+  else if (messageTimer > 0) drawMessage();
+  drawDice();
+}
+
+function drawHUD() {
+  // Score/turn bar at top
+  drawPixelBox(2, 2, W - 4, 24);
+
+  ctx.fillStyle = C.ink0;
+  ctx.font = '5px "Share Tech Mono"';
+  ctx.textAlign = 'left';
+  ctx.fillText('P1:' + String(players[0].pos).padStart(3,'0'), 6, 13);
+
+  ctx.textAlign = 'right';
+  ctx.fillText('P2:' + String(players[1].pos).padStart(3,'0'), W - 6, 13);
+
+  ctx.textAlign = 'center';
+  if (state === 'playing') {
+    const blink = Math.floor(Date.now() / 400) % 2 === 0;
+    ctx.fillStyle = blink ? C.ink0 : C.ink3;
+    ctx.font = '5px "Share Tech Mono"';
+    ctx.fillText('P' + (currentPlayer + 1) + ' TURN', W/2, 13);
+  } else if (state === 'rolling') {
+    ctx.fillStyle = C.ink2;
+    ctx.fillText('ROLLING...', W/2, 13);
+  } else if (state === 'moving') {
+    ctx.fillStyle = C.ink1;
+    ctx.fillText('MOVING...', W/2, 13);
+  }
+}
+
+function drawBoard() {
+  // Board background
+  ctx.fillStyle = C.paperDim;
+  ctx.fillRect(BOARD_X, BOARD_Y, BOARD_SIZE, BOARD_SIZE);
+
+  for (let cell = 1; cell <= 100; cell++) {
+    const g = cellToGrid(cell);
+    const x = BOARD_X + g.col * CELL;
+    const y = BOARD_Y + g.row * CELL;
+
+    // Checkerboard fill
+    const row = Math.floor((cell - 1) / GRID);
+    const col = (cell - 1) % GRID;
+    const shade = (row + col) % 2 === 0;
+    ctx.fillStyle = shade ? C.paper : C.paperDim;
+    ctx.fillRect(x, y, CELL, CELL);
+
+    // Cell border
+    ctx.fillStyle = C.ink5;
+    ctx.fillRect(x, y, CELL, 1);
+    ctx.fillRect(x, y, 1, CELL);
+
+    // Cell number
+    ctx.fillStyle = C.ink4;
+    ctx.font = Math.max(3, CELL * 0.22) + 'px "Share Tech Mono"';
+    ctx.textAlign = 'left';
+    ctx.fillText(cell, x + 2, y + Math.max(5, CELL * 0.35));
+
+    // Mark start/end
+    if (cell === 100) {
+      ctx.fillStyle = C.ink0;
+      ctx.fillRect(x + 2, y + CELL/2 - 2, CELL - 4, 4);
+      ctx.fillStyle = C.paper;
+      ctx.font = Math.max(3, CELL * 0.2) + 'px "Share Tech Mono"';
+      ctx.textAlign = 'center';
+      ctx.fillText('WIN', x + CELL/2, y + CELL/2 + 1.5);
+    }
+  }
+
+  // Board outer border
+  ctx.fillStyle = C.ink0;
+  ctx.fillRect(BOARD_X, BOARD_Y, BOARD_SIZE, 2);
+  ctx.fillRect(BOARD_X, BOARD_Y + BOARD_SIZE - 2, BOARD_SIZE, 2);
+  ctx.fillRect(BOARD_X, BOARD_Y, 2, BOARD_SIZE);
+  ctx.fillRect(BOARD_X + BOARD_SIZE - 2, BOARD_Y, 2, BOARD_SIZE);
+}
+
+function drawSnakesAndLadders() {
+  // Ladders (thick dashed lines with hatching)
+  ctx.lineWidth = CELL * 0.15;
+  ctx.lineCap = 'round';
+  Object.entries(LADDERS).forEach(([from, to]) => {
+    const [fx, fy] = cellCenter(parseInt(from));
+    const [tx, ty] = cellCenter(parseInt(to));
+    ctx.strokeStyle = C.ink3;
+    ctx.setLineDash([CELL * 0.3, CELL * 0.1]);
+    ctx.beginPath();
+    ctx.moveTo(fx, fy);
+    ctx.lineTo(tx, ty);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // Rungs
+    const steps = 4;
+    ctx.strokeStyle = C.ink2;
+    ctx.lineWidth = CELL * 0.08;
+    const dx = tx - fx, dy = ty - fy;
+    const len = Math.sqrt(dx*dx + dy*dy);
+    const nx = -dy/len * CELL * 0.12, ny = dx/len * CELL * 0.12;
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      const rx = fx + dx * t, ry = fy + dy * t;
+      ctx.beginPath();
+      ctx.moveTo(rx - nx, ry - ny);
+      ctx.lineTo(rx + nx, ry + ny);
+      ctx.stroke();
+    }
+    // Arrow at top
+    ctx.fillStyle = C.ink1;
+    const aw = CELL * 0.15;
+    ctx.beginPath();
+    ctx.arc(tx, ty, aw, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Snakes (wavy lines)
+  Object.entries(SNAKES).forEach(([head, tail]) => {
+    const [hx, hy] = cellCenter(parseInt(head));
+    const [tx, ty] = cellCenter(parseInt(tail));
+    ctx.strokeStyle = C.ink1;
+    ctx.lineWidth = CELL * 0.18;
+    ctx.setLineDash([]);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // Draw a wiggly snake body
+    const dx = tx - hx, dy = ty - hy;
+    const segs = 6;
+    ctx.beginPath();
+    ctx.moveTo(hx, hy);
+    for (let i = 1; i <= segs; i++) {
+      const t0 = (i - 1) / segs, t1 = i / segs;
+      const mx = hx + dx * ((t0 + t1) / 2);
+      const my = hy + dy * ((t0 + t1) / 2);
+      const perp = ((i % 2 === 0) ? 1 : -1) * CELL * 0.35;
+      const len = Math.sqrt(dx*dx + dy*dy);
+      const cx2 = mx + (-dy / len) * perp;
+      const cy2 = my + (dx / len) * perp;
+      ctx.quadraticCurveTo(cx2, cy2, hx + dx * t1, hy + dy * t1);
+    }
+    ctx.stroke();
+
+    // Snake head (circle)
+    ctx.fillStyle = C.ink0;
+    ctx.beginPath();
+    ctx.arc(hx, hy, CELL * 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    // Eyes
+    ctx.fillStyle = C.paper;
+    ctx.fillRect(hx - CELL*0.1, hy - CELL*0.08, CELL*0.07, CELL*0.07);
+    ctx.fillRect(hx + CELL*0.03, hy - CELL*0.08, CELL*0.07, CELL*0.07);
+  });
+}
+
+function drawPlayers() {
+  players.forEach((p, i) => {
+    if (p.pos === 0 && state !== 'win') return; // Don't draw before start
+
+    const offset = i === 0 ? -CELL*0.15 : CELL*0.15;
+
+    // Shadow
+    ctx.fillStyle = C.ink3;
+    ctx.fillRect(p.x + offset + 2, p.y + 2, CELL * 0.28, CELL * 0.28);
+
+    // Body
+    ctx.fillStyle = i === 0 ? C.ink0 : C.ink3;
+    ctx.fillRect(p.x + offset - CELL*0.14, p.y - CELL*0.14, CELL * 0.28, CELL * 0.28);
+
+    // Label
+    ctx.fillStyle = i === 0 ? C.paper : C.ink0;
+    ctx.font = Math.max(4, CELL * 0.18) + 'px "Share Tech Mono"';
+    ctx.textAlign = 'center';
+    ctx.fillText(p.label, p.x + offset, p.y + CELL * 0.08);
+
+    // Highlight current player
+    if (i === currentPlayer && (state === 'playing') && Math.floor(Date.now() / 400) % 2 === 0) {
+      ctx.strokeStyle = C.ink0;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([2, 2]);
+      ctx.strokeRect(p.x + offset - CELL*0.2, p.y - CELL*0.2, CELL*0.4, CELL*0.4);
+      ctx.setLineDash([]);
+    }
+  });
+}
+
+function drawParticles() {
+  particles.forEach(p => {
+    ctx.globalAlpha = Math.max(0, p.life);
+    if (p.type === 'sparkle') {
+      ctx.fillStyle = C.ink0;
+      ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+      ctx.fillRect(p.x - 1, p.y - 4, 2, 8);
+      ctx.fillRect(p.x - 4, p.y - 1, 8, 2);
+    } else {
+      ctx.fillStyle = C.ink2;
+      ctx.fillRect(p.x, p.y, p.size, p.size);
+    }
+    ctx.globalAlpha = 1;
+  });
+}
+
+function drawDice() {
+  if (state === 'win') return;
+  const dSize = 20;
+  const dx = W - dSize - 6;
+  const dy = H - dSize - 6;
+
+  drawPixelBox(dx - 2, dy - 2, dSize + 4, dSize + 4);
+
+  const dots = {
+    1: [[0.5, 0.5]],
+    2: [[0.25, 0.25], [0.75, 0.75]],
+    3: [[0.25, 0.25], [0.5, 0.5], [0.75, 0.75]],
+    4: [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]],
+    5: [[0.25, 0.25], [0.75, 0.25], [0.5, 0.5], [0.25, 0.75], [0.75, 0.75]],
+    6: [[0.25, 0.2], [0.75, 0.2], [0.25, 0.5], [0.75, 0.5], [0.25, 0.8], [0.75, 0.8]],
+  };
+
+  const val = state === 'rolling' ? diceAnim || 1 : (diceValue || 1);
+  const pattern = dots[val] || dots[1];
+  ctx.fillStyle = C.ink0;
+  pattern.forEach(([rx, ry]) => {
+    const px = dx + rx * dSize;
+    const py = dy + ry * dSize;
+    ctx.fillRect(px - 2, py - 2, 4, 4);
+  });
+
+  // ROLL label
+  ctx.fillStyle = C.ink3;
+  ctx.font = '4px "Share Tech Mono"';
+  ctx.textAlign = 'center';
+  if (state === 'playing') {
+    ctx.fillText('ROLL', dx + dSize/2, dy - 5);
+  }
+}
+
+function drawMessage() {
+  const cx = W / 2;
+  const cy = H / 2;
+  const pw = 120, ph = 26;
+  drawPixelBox(cx - pw/2, cy - ph/2, pw, ph);
+  ctx.fillStyle = C.ink0;
+  ctx.font = '6px "Share Tech Mono"';
+  ctx.textAlign = 'center';
+  ctx.fillText(message, cx, cy + 3);
+}
+
+function drawWin() {
+  ctx.fillStyle = 'rgba(10,10,8,0.82)';
+  ctx.fillRect(0, 0, W, H);
+
+  // Hatch
+  ctx.strokeStyle = 'rgba(232,228,216,0.06)';
+  ctx.lineWidth = 1;
+  for (let i = -H; i < W + H; i += 8) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i + H, H);
+    ctx.stroke();
+  }
+
+  const pw = 180, ph = 110;
+  const px = (W - pw) / 2, py = (H - ph) / 2;
+  drawPixelBox(px, py, pw, ph);
+
+  ctx.fillStyle = C.ink0;
+  ctx.font = '9px "Share Tech Mono"';
+  ctx.textAlign = 'center';
+  ctx.fillText('P' + (winPlayer + 1) + ' WINS!', W/2, py + 26);
+
+  ctx.fillStyle = C.ink2;
+  ctx.font = '5px "Share Tech Mono"';
+  ctx.fillText('PLAYER ' + (winPlayer + 1), W/2, py + 46);
+  ctx.fillText('REACHED 100!', W/2, py + 60);
+
+  if (Math.floor(Date.now() / 600) % 2 === 0) {
+    ctx.fillStyle = C.ink0;
+    ctx.font = '5px "Share Tech Mono"';
+    ctx.fillText('PRESS  START', W/2, py + 92);
+  }
+}
+
+// ——— HELPERS ———
+function drawPaperBg() {
+  ctx.fillStyle = C.paper;
+  ctx.fillRect(0, 0, W, H);
+  const imageData = ctx.createImageData(W, H);
+  for (let i = 0; i < imageData.data.length; i += 4) {
+    const noise = (Math.random() - 0.5) * 6;
+    imageData.data[i]   = 10 + noise;
+    imageData.data[i+1] = 10 + noise;
+    imageData.data[i+2] = 8  + noise;
+    imageData.data[i+3] = 255;
+  }
+  ctx.putImageData(imageData, 0, 0);
+}
+
+function drawPixelBox(x, y, w, h) {
+  ctx.fillStyle = '#111110';
+  ctx.fillRect(x+2, y+2, w-4, h-4);
+  ctx.fillStyle = C.ink0;
+  ctx.fillRect(x, y+2, 2, h-4);
+  ctx.fillRect(x+w-2, y+2, 2, h-4);
+  ctx.fillRect(x+2, y, w-4, 2);
+  ctx.fillRect(x+2, y+h-2, w-4, 2);
+  ctx.fillRect(x+2, y+2, 1, 1);
+  ctx.fillRect(x+w-3, y+2, 1, 1);
+  ctx.fillRect(x+2, y+h-3, 1, 1);
+  ctx.fillRect(x+w-3, y+h-3, 1, 1);
+}
+
+function einkFlash() {
+  screen.classList.remove('eink-flash');
+  void screen.offsetWidth;
+  screen.classList.add('eink-flash');
+  setTimeout(() => screen.classList.remove('eink-flash'), 200);
+}
+
+// ——— INPUT ———
+function handleAction() {
+  if (state === 'title') {
+    initGame();
+  } else if (state === 'playing') {
+    rollDice();
+    einkFlash();
+  } else if (state === 'win') {
+    state = 'title';
+  }
+}
+
+document.getElementById('btn-a').addEventListener('click', handleAction);
+document.getElementById('btn-b').addEventListener('click', handleAction);
+document.getElementById('btn-start').addEventListener('click', handleAction);
+document.getElementById('btn-select').addEventListener('click', () => {
+  if (state !== 'title') state = 'title';
+});
+screen.addEventListener('click', handleAction);
+
+document.addEventListener('keydown', e => {
+  if (['Space','Enter','z','x'].includes(e.key === ' ' ? 'Space' : e.key)) {
+    e.preventDefault();
+    handleAction();
+  }
+});
+
+['btn-up','btn-down','btn-left','btn-right'].forEach(id => {
+  const el = document.getElementById(id);
+  el.addEventListener('mousedown', () => el.classList.add('pressed'));
+  el.addEventListener('mouseup',   () => el.classList.remove('pressed'));
+  el.addEventListener('mouseleave',() => el.classList.remove('pressed'));
+});
+
+// ——— BOOT ———
+window.addEventListener('load', () => {
+  resize();
+  requestAnimationFrame(update);
+});
+window.addEventListener('resize', resize);
+</script>
+</body>
+</html>

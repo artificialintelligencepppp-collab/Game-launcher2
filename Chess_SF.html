@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>[ CHESS // شطرنج ] - نسخه صوتی</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink-bg:       #0a0a08;
+    --ink-deep:     #111110;
+    --ink-surface:  #202020;
+    --ink-border:   #333330;
+    --ink-bright:   #555550;
+    --phosphor:     #e8e4d8;
+    --phosphor-dim: #a8a49a;
+    --phosphor-faint:#666660;
+    --phosphor-glow: rgba(232,228,216,0.12);
+    --phosphor-hi:  rgba(232,228,216,0.22);
+    --red:          #c44;
+    --gold:         #b8962a;
+    --gold-dim:     #7a6418;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--ink-bg);
+    color: var(--phosphor);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* CRT scanlines */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0px, transparent 3px,
+      rgba(0,0,0,0.08) 3px, rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+    z-index: 100;
+  }
+
+  /* noise grain */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.025'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 99;
+  }
+
+  #shell {
+    width: 440px;
+    border: 1px solid var(--ink-bright);
+    background: var(--ink-deep);
+    box-shadow: 0 0 40px rgba(0,0,0,0.8), 0 0 1px var(--ink-bright) inset;
+    position: relative;
+  }
+
+  #titlebar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--ink-border);
+    background: var(--ink-surface);
+  }
+  #titlebar .ttl {
+    font-size: 0.7rem;
+    letter-spacing: 2px;
+    color: var(--phosphor-dim);
+  }
+  #titlebar .turn-box {
+    font-size: 0.68rem;
+    color: var(--phosphor-faint);
+    letter-spacing: 1px;
+  }
+  #titlebar .turn-box span { color: var(--phosphor); }
+
+  #arena {
+    position: relative;
+    padding: 12px;
+    background: var(--ink-bg);
+  }
+
+  /* board wrapper: coords + board */
+  #board-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+
+  #coord-top, #coord-bottom {
+    display: flex;
+    width: 100%;
+    padding: 0 18px;
+  }
+  .coord-cell {
+    flex: 1;
+    text-align: center;
+    font-size: 0.52rem;
+    color: var(--phosphor-faint);
+    letter-spacing: 1px;
+    line-height: 1.6;
+  }
+
+  #board-row {
+    display: flex;
+    width: 100%;
+    align-items: stretch;
+  }
+
+  #coord-left, #coord-right {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+    width: 18px;
+    flex-shrink: 0;
+  }
+  #coord-left .coord-cell,
+  #coord-right .coord-cell {
+    font-size: 0.52rem;
+    text-align: center;
+    color: var(--phosphor-faint);
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #board {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    grid-template-rows: repeat(8, 1fr);
+    flex: 1;
+    aspect-ratio: 1;
+    border: 1px solid var(--ink-bright);
+  }
+
+  .sq {
+    aspect-ratio: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    position: relative;
+    transition: background 0.08s;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .sq.light { background: #1a1a18; }
+  .sq.dark  { background: #111110; }
+
+  .sq.selected { background: rgba(232,228,216,0.18) !important; }
+  .sq.highlight { background: rgba(184,150,42,0.18) !important; }
+  .sq.last-move { background: rgba(232,228,216,0.08) !important; }
+  .sq.check-sq { background: rgba(204,68,68,0.25) !important; }
+  .sq.hover-legal { background: rgba(184,150,42,0.10) !important; }
+
+  /* legal move dot */
+  .sq.legal::after {
+    content: '';
+    position: absolute;
+    width: 28%;
+    height: 28%;
+    border-radius: 50%;
+    background: rgba(232,228,216,0.28);
+    pointer-events: none;
+  }
+  .sq.legal.occupied::after {
+    width: 88%;
+    height: 88%;
+    border-radius: 0;
+    background: transparent;
+    border: 2px solid rgba(232,228,216,0.28);
+  }
+
+  .piece {
+    font-size: 1.45rem;
+    line-height: 1;
+    pointer-events: none;
+    transition: transform 0.08s;
+    filter: drop-shadow(0 0 3px rgba(232,228,216,0.1));
+  }
+  .piece.white { color: var(--phosphor); filter: drop-shadow(0 0 4px rgba(232,228,216,0.35)); }
+  .piece.black { color: #444440;         filter: drop-shadow(0 0 2px rgba(0,0,0,0.5)); }
+
+  /* phosphor glow on white pieces */
+  .piece.white.king  { filter: drop-shadow(0 0 6px rgba(232,228,216,0.5)); }
+  .piece.white.queen { filter: drop-shadow(0 0 5px rgba(184,150,42,0.4)); }
+
+  /* promotion pieces: brighter for visibility */
+  .piece.black.queen { color: #888880; }
+
+  #statusbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 12px;
+    border-top: 1px solid var(--ink-border);
+    background: var(--ink-surface);
+    min-height: 30px;
+  }
+  #statusbar .hint {
+    font-size: 0.58rem;
+    color: var(--phosphor-faint);
+    letter-spacing: 1.5px;
+  }
+  #statusbar .status-msg {
+    font-size: 0.6rem;
+    color: var(--phosphor-dim);
+    letter-spacing: 1px;
+  }
+
+  #logbar {
+    padding: 6px 12px;
+    border-top: 1px solid var(--ink-border);
+    background: var(--ink-deep);
+    min-height: 36px;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .move-log {
+    font-size: 0.58rem;
+    color: var(--phosphor-faint);
+    letter-spacing: 1px;
+  }
+  .move-log.w { color: var(--phosphor-dim); }
+  .move-log.b { color: var(--ink-bright); }
+
+  /* overlay */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(10,10,8,0.88);
+    gap: 16px;
+    z-index: 10;
+  }
+  .overlay.hidden { display: none; }
+
+  .overlay-title {
+    font-size: 1.1rem;
+    letter-spacing: 4px;
+    color: var(--phosphor);
+    text-shadow: 0 0 12px var(--phosphor-dim);
+  }
+  .overlay-sub {
+    font-size: 0.65rem;
+    color: var(--phosphor-faint);
+    letter-spacing: 2px;
+    text-align: center;
+    line-height: 2.2;
+  }
+  .overlay-sub b { color: var(--phosphor-dim); font-weight: normal; }
+
+  .btn-start {
+    margin-top: 4px;
+    background: transparent;
+    border: 1px solid var(--ink-bright);
+    color: var(--phosphor-dim);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 3px;
+    padding: 8px 28px;
+    cursor: pointer;
+    transition: 0.15s;
+    text-transform: uppercase;
+  }
+  .btn-start:hover {
+    border-color: var(--phosphor-dim);
+    color: var(--phosphor);
+    box-shadow: 0 0 10px var(--phosphor-glow);
+  }
+
+  /* promotion modal */
+  #promo-modal {
+    position: absolute;
+    inset: 0;
+    background: rgba(10,10,8,0.92);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    z-index: 20;
+  }
+  #promo-modal.hidden { display: none; }
+  #promo-modal .promo-title {
+    font-size: 0.7rem;
+    letter-spacing: 3px;
+    color: var(--phosphor-dim);
+  }
+  #promo-modal .promo-choices {
+    display: flex;
+    gap: 12px;
+  }
+  .promo-btn {
+    background: var(--ink-surface);
+    border: 1px solid var(--ink-border);
+    color: var(--phosphor);
+    font-size: 2rem;
+    width: 60px;
+    height: 60px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: 0.1s;
+  }
+  .promo-btn:hover {
+    border-color: var(--phosphor-dim);
+    box-shadow: 0 0 8px var(--phosphor-glow);
+  }
+
+  @media (max-width: 480px) {
+    #shell { width: 100vw; border-left: none; border-right: none; }
+    .piece { font-size: 1.2rem; }
+  }
+</style>
+<style>.back-to-launcher{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;background:transparent;border:1px solid var(--ink-border);color:var(--phosphor-dim);font-family:inherit;font-size:0.62rem;letter-spacing:2px;text-transform:uppercase;cursor:pointer;text-decoration:none;transition:all 0.2s;}.back-to-launcher:hover{border-color:var(--phosphor);color:var(--phosphor);background:rgba(255,255,255,0.05);}</style>
+</head>
+<body>
+<div id="shell">
+  <div id="titlebar">
+    <a class="back-to-launcher" onclick="window.location.href='GameLauncher_v2.html'">&#8592; LAUNCHER</a>
+    <div class="ttl">[ CHESS // SYS ]</div>
+    <div class="turn-box" id="turnBox">TURN <span id="turnDisp">WHITE</span></div>
+  </div>
+
+  <div id="arena">
+    <div id="board-wrap">
+      <div id="coord-top">
+        <div class="coord-cell">A</div>
+        <div class="coord-cell">B</div>
+        <div class="coord-cell">C</div>
+        <div class="coord-cell">D</div>
+        <div class="coord-cell">E</div>
+        <div class="coord-cell">F</div>
+        <div class="coord-cell">G</div>
+        <div class="coord-cell">H</div>
+      </div>
+      <div id="board-row">
+        <div id="coord-left">
+          <div class="coord-cell">8</div>
+          <div class="coord-cell">7</div>
+          <div class="coord-cell">6</div>
+          <div class="coord-cell">5</div>
+          <div class="coord-cell">4</div>
+          <div class="coord-cell">3</div>
+          <div class="coord-cell">2</div>
+          <div class="coord-cell">1</div>
+        </div>
+        <div id="board"></div>
+        <div id="coord-right">
+          <div class="coord-cell">8</div>
+          <div class="coord-cell">7</div>
+          <div class="coord-cell">6</div>
+          <div class="coord-cell">5</div>
+          <div class="coord-cell">4</div>
+          <div class="coord-cell">3</div>
+          <div class="coord-cell">2</div>
+          <div class="coord-cell">1</div>
+        </div>
+      </div>
+      <div id="coord-bottom">
+        <div class="coord-cell">A</div>
+        <div class="coord-cell">B</div>
+        <div class="coord-cell">C</div>
+        <div class="coord-cell">D</div>
+        <div class="coord-cell">E</div>
+        <div class="coord-cell">F</div>
+        <div class="coord-cell">G</div>
+        <div class="coord-cell">H</div>
+      </div>
+    </div>
+
+    <!-- overlays -->
+    <div class="overlay" id="startScreen">
+      <div class="overlay-title">// CHESS</div>
+      <div class="overlay-sub">
+        بازی شطرنج با سبک رترو<br>
+        سفید از پایین، سیاه از بالا<br>
+        <b>ESC</b> توقف &nbsp;|&nbsp; <b>R</b> شروع دوباره
+      </div>
+      <button class="btn-start" id="btnStart">[ START ]</button>
+    </div>
+
+    <div class="overlay hidden" id="pauseScreen">
+      <div class="overlay-title">// PAUSED</div>
+      <div class="overlay-sub">ESC برای ادامه</div>
+    </div>
+
+    <div class="overlay hidden" id="endScreen">
+      <div class="overlay-title" id="endTitle">// CHECKMATE</div>
+      <div class="overlay-sub" id="endSub"></div>
+      <button class="btn-start" id="btnRestart">[ NEW GAME ]</button>
+    </div>
+
+    <!-- promotion -->
+    <div id="promo-modal" class="hidden">
+      <div class="promo-title">// PROMOTION — انتخاب مهره</div>
+      <div class="promo-choices" id="promo-choices"></div>
+    </div>
+  </div>
+
+  <div id="statusbar">
+    <div class="hint">کلیک برای انتخاب و حرکت &nbsp;|&nbsp; ESC توقف &nbsp;|&nbsp; R ریست</div>
+    <div class="status-msg" id="statusMsg">—</div>
+  </div>
+
+  <div id="logbar" id="logbar"></div>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+/* ========== سیستم صوتی ========== */
+class SoundEngine {
+  constructor() {
+    this.audioCtx = null;
+    this.enabled = true;
+    this.initOnFirstUserInteraction();
+  }
+  
+  initOnFirstUserInteraction() {
+    const init = () => {
+      if (this.audioCtx) return;
+      try {
+        this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        this.audioCtx.resume();
+      } catch(e) { console.warn("Web Audio not supported"); this.enabled = false; }
+      document.removeEventListener('click', init);
+      document.removeEventListener('touchstart', init);
+      document.removeEventListener('keydown', init);
+    };
+    document.addEventListener('click', init);
+    document.addEventListener('touchstart', init);
+    document.addEventListener('keydown', init);
+  }
+  
+  ensureAudio() {
+    if (!this.enabled) return false;
+    if (!this.audioCtx) return false;
+    if (this.audioCtx.state === 'suspended') {
+      this.audioCtx.resume();
+    }
+    return true;
+  }
+  
+  playTone(frequency, duration, type = 'sine', volume = 0.2, fadeOut = true) {
+    if (!this.ensureAudio()) return;
+    try {
+      const now = this.audioCtx.currentTime;
+      const osc = this.audioCtx.createOscillator();
+      const gain = this.audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(this.audioCtx.destination);
+      osc.type = type;
+      osc.frequency.value = frequency;
+      gain.gain.value = volume;
+      osc.start();
+      if (fadeOut && duration > 0.03) {
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      } else {
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.linearRampToValueAtTime(0, now + duration);
+      }
+      osc.stop(now + duration);
+    } catch(e) {}
+  }
+  
+  playMove() {
+    // حرکت معمولی مهره
+    this.playTone(440, 0.08, 'sine', 0.12);
+  }
+  
+  playCapture() {
+    // گرفتن مهره حریف
+    this.playTone(523.25, 0.1, 'triangle', 0.2);
+    setTimeout(() => this.playTone(440, 0.12, 'sine', 0.15), 50);
+  }
+  
+  playCastle() {
+    // قلعه رفتن
+    this.playTone(659.25, 0.1, 'square', 0.22);
+    setTimeout(() => this.playTone(523.25, 0.12, 'square', 0.22), 80);
+  }
+  
+  playCheck() {
+    // کیش
+    this.playTone(880, 0.18, 'sawtooth', 0.28);
+    setTimeout(() => this.playTone(660, 0.15, 'sawtooth', 0.25), 120);
+  }
+  
+  playCheckmate() {
+    // کیش‌مات (صدای دراماتیک)
+    if (!this.ensureAudio()) return;
+    const now = this.audioCtx.currentTime;
+    try {
+      const osc = this.audioCtx.createOscillator();
+      const gain = this.audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(this.audioCtx.destination);
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.exponentialRampToValueAtTime(220, now + 0.4);
+      gain.gain.setValueAtTime(0.35, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+      osc.start();
+      osc.stop(now + 0.5);
+      
+      const osc2 = this.audioCtx.createOscillator();
+      const gain2 = this.audioCtx.createGain();
+      osc2.connect(gain2);
+      gain2.connect(this.audioCtx.destination);
+      osc2.type = 'square';
+      osc2.frequency.setValueAtTime(330, now);
+      osc2.frequency.exponentialRampToValueAtTime(165, now + 0.4);
+      gain2.gain.setValueAtTime(0.25, now);
+      gain2.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
+      osc2.start();
+      osc2.stop(now + 0.45);
+    } catch(e) {}
+  }
+  
+  playStalemate() {
+    // بن‌بست (صدای خنثی)
+    this.playTone(392, 0.15, 'sine', 0.2);
+    setTimeout(() => this.playTone(349.23, 0.2, 'sine', 0.2), 120);
+  }
+  
+  playPromotion() {
+    // ترفیع (صدای موفقیت)
+    this.playTone(523.25, 0.12, 'square', 0.25);
+    setTimeout(() => this.playTone(659.25, 0.12, 'square', 0.25), 100);
+    setTimeout(() => this.playTone(783.99, 0.2, 'square', 0.25), 200);
+  }
+  
+  playSelect() {
+    // انتخاب مهره
+    this.playTone(330, 0.05, 'sine', 0.08);
+  }
+  
+  playStart() {
+    this.playTone(440, 0.1, 'square', 0.2);
+    setTimeout(() => this.playTone(554.37, 0.12, 'square', 0.2), 100);
+    setTimeout(() => this.playTone(659.25, 0.15, 'square', 0.2), 200);
+  }
+  
+  playPause() {
+    this.playTone(349.23, 0.15, 'sine', 0.18);
+    setTimeout(() => this.playTone(293.66, 0.2, 'sine', 0.18), 120);
+  }
+  
+  playResume() {
+    this.playTone(293.66, 0.12, 'sine', 0.18);
+    setTimeout(() => this.playTone(349.23, 0.15, 'sine', 0.18), 100);
+  }
+}
+
+const sound = new SoundEngine();
+
+/* ── Unicode pieces ── */
+const GLYPHS = {
+  wK:'♔', wQ:'♕', wR:'♖', wB:'♗', wN:'♘', wP:'♙',
+  bK:'♚', bQ:'♛', bR:'♜', bB:'♝', bN:'♞', bP:'♟',
+};
+
+/* ── Initial board (rank 8 top → rank 1 bottom, files A–H left) ── */
+const INIT_FEN = [
+  'bR','bN','bB','bQ','bK','bB','bN','bR',
+  'bP','bP','bP','bP','bP','bP','bP','bP',
+  null,null,null,null,null,null,null,null,
+  null,null,null,null,null,null,null,null,
+  null,null,null,null,null,null,null,null,
+  null,null,null,null,null,null,null,null,
+  'wP','wP','wP','wP','wP','wP','wP','wP',
+  'wR','wN','wB','wQ','wK','wB','wN','wR'
+];
+
+/* ── State ── */
+let board, turn, selected, legalMoves, lastMove, state;
+let castleRights, enPassantSq, halfMove, fullMove;
+let moveHistory, promoCallback;
+
+function initGame() {
+  board = [...INIT_FEN];
+  turn = 'w';
+  selected = null;
+  legalMoves = [];
+  lastMove = null;
+  castleRights = { wK:true, wQ:true, bK:true, bQ:true };
+  enPassantSq = null;
+  halfMove = 0;
+  fullMove = 1;
+  moveHistory = [];
+  promoCallback = null;
+  renderBoard();
+  updateUI();
+}
+
+/* ── Helpers ── */
+const col = idx => idx % 8;
+const row = idx => Math.floor(idx / 8);
+const idx = (r, c) => r * 8 + c;
+const inBounds = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
+const pieceColor = p => p ? p[0] : null;
+const pieceType  = p => p ? p[1] : null;
+const enemy = color => color === 'w' ? 'b' : 'w';
+
+function copyBoard(b) { return [...b]; }
+
+/* ── Move generation ── */
+function slideMoves(b, r, c, dirs) {
+  const moves = [];
+  const color = pieceColor(b[idx(r,c)]);
+  for (const [dr, dc] of dirs) {
+    let nr = r + dr, nc = c + dc;
+    while (inBounds(nr, nc)) {
+      const t = b[idx(nr, nc)];
+      if (!t) { moves.push(idx(nr, nc)); }
+      else { if (pieceColor(t) !== color) moves.push(idx(nr, nc)); break; }
+      nr += dr; nc += dc;
+    }
+  }
+  return moves;
+}
+
+function stepMoves(b, r, c, steps) {
+  const moves = [];
+  const color = pieceColor(b[idx(r,c)]);
+  for (const [dr, dc] of steps) {
+    const nr = r + dr, nc = c + dc;
+    if (inBounds(nr, nc)) {
+      const t = b[idx(nr, nc)];
+      if (!t || pieceColor(t) !== color) moves.push(idx(nr, nc));
+    }
+  }
+  return moves;
+}
+
+function pawnMoves(b, r, c, color, epSq) {
+  const moves = [];
+  const dir = color === 'w' ? -1 : 1;
+  const startRow = color === 'w' ? 6 : 1;
+
+  if (inBounds(r+dir, c) && !b[idx(r+dir, c)]) {
+    moves.push(idx(r+dir, c));
+    if (r === startRow && !b[idx(r+2*dir, c)]) moves.push(idx(r+2*dir, c));
+  }
+  for (const dc of [-1, 1]) {
+    if (inBounds(r+dir, c+dc)) {
+      const ti = idx(r+dir, c+dc);
+      if (b[ti] && pieceColor(b[ti]) !== color) moves.push(ti);
+      if (epSq !== null && ti === epSq) moves.push(ti);
+    }
+  }
+  return moves;
+}
+
+function pseudoMoves(b, r, c, cr, epSq) {
+  const p = b[idx(r,c)];
+  if (!p) return [];
+  const color = pieceColor(p), type = pieceType(p);
+  switch(type) {
+    case 'P': return pawnMoves(b, r, c, color, epSq);
+    case 'N': return stepMoves(b, r, c, [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]);
+    case 'B': return slideMoves(b, r, c, [[-1,-1],[-1,1],[1,-1],[1,1]]);
+    case 'R': return slideMoves(b, r, c, [[-1,0],[1,0],[0,-1],[0,1]]);
+    case 'Q': return slideMoves(b, r, c, [[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]]);
+    case 'K': return stepMoves(b, r, c, [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]]);
+    default: return [];
+  }
+}
+
+function isAttacked(b, r, c, byColor) {
+  for (let rr = 0; rr < 8; rr++) {
+    for (let cc = 0; cc < 8; cc++) {
+      const p = b[idx(rr,cc)];
+      if (p && pieceColor(p) === byColor) {
+        const moves = pseudoMoves(b, rr, cc, {}, null);
+        if (moves.includes(idx(r,c))) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function findKing(b, color) {
+  for (let i = 0; i < 64; i++) {
+    if (b[i] === color+'K') return i;
+  }
+  return -1;
+}
+
+function inCheck(b, color) {
+  const ki = findKing(b, color);
+  if (ki === -1) return false;
+  return isAttacked(b, row(ki), col(ki), enemy(color));
+}
+
+function applyMove(b, from, to, promoType, cr, epSq) {
+  const nb = [...b];
+  const piece = nb[from];
+  const color = pieceColor(piece);
+  const type  = pieceType(piece);
+  const fr = row(from), fc = col(from);
+  const tr = row(to),   tc = col(to);
+  const newCr = { ...cr };
+  let newEp = null;
+
+  if (type === 'P' && to === epSq && epSq !== null) {
+    const capRow = fr;
+    nb[idx(capRow, tc)] = null;
+  }
+
+  if (type === 'P' && Math.abs(tr - fr) === 2) {
+    newEp = idx((fr + tr) / 2, fc);
+  }
+
+  if (type === 'P' && (tr === 0 || tr === 7)) {
+    nb[to] = color + (promoType || 'Q');
+  } else {
+    nb[to] = piece;
+  }
+  nb[from] = null;
+
+  if (type === 'K') {
+    newCr[color+'K'] = false;
+    newCr[color+'Q'] = false;
+    if (fc === 4 && tc === 6) {
+      nb[idx(fr, 5)] = color+'R'; nb[idx(fr, 7)] = null;
+    } else if (fc === 4 && tc === 2) {
+      nb[idx(fr, 3)] = color+'R'; nb[idx(fr, 0)] = null;
+    }
+  }
+  if (type === 'R') {
+    if (fc === 0) newCr[color+'Q'] = false;
+    if (fc === 7) newCr[color+'K'] = false;
+  }
+
+  return { nb, newCr, newEp };
+}
+
+function getLegalMoves(b, fromIdx, cr, epSq, color) {
+  const piece = b[fromIdx];
+  if (!piece || pieceColor(piece) !== color) return [];
+  const type = pieceType(piece);
+  const fr = row(fromIdx), fc = col(fromIdx);
+  let moves = pseudoMoves(b, fr, fc, cr, epSq);
+
+  if (type === 'K' && !inCheck(b, color)) {
+    const rank = color === 'w' ? 7 : 0;
+    if (fr === rank && fc === 4) {
+      if (cr[color+'K'] && !b[idx(rank,5)] && !b[idx(rank,6)]
+          && !isAttacked(b,rank,5,enemy(color)) && !isAttacked(b,rank,6,enemy(color))) {
+        moves.push(idx(rank, 6));
+      }
+      if (cr[color+'Q'] && !b[idx(rank,3)] && !b[idx(rank,2)] && !b[idx(rank,1)]
+          && !isAttacked(b,rank,3,enemy(color)) && !isAttacked(b,rank,2,enemy(color))) {
+        moves.push(idx(rank, 2));
+      }
+    }
+  }
+
+  moves = moves.filter(to => {
+    const { nb } = applyMove(b, fromIdx, to, null, cr, epSq);
+    return !inCheck(nb, color);
+  });
+
+  return moves;
+}
+
+function hasAnyLegalMove(b, color, cr, epSq) {
+  for (let i = 0; i < 64; i++) {
+    if (b[i] && pieceColor(b[i]) === color) {
+      if (getLegalMoves(b, i, cr, epSq, color).length > 0) return true;
+    }
+  }
+  return false;
+}
+
+function sqName(i) {
+  const files = 'ABCDEFGH';
+  return files[col(i)] + (8 - row(i));
+}
+
+const boardEl = document.getElementById('board');
+
+function renderBoard() {
+  boardEl.innerHTML = '';
+  for (let i = 0; i < 64; i++) {
+    const r = row(i), c = col(i);
+    const sqEl = document.createElement('div');
+    sqEl.className = 'sq ' + ((r + c) % 2 === 0 ? 'light' : 'dark');
+    sqEl.dataset.idx = i;
+
+    if (lastMove && (i === lastMove.from || i === lastMove.to)) {
+      sqEl.classList.add('last-move');
+    }
+    if (selected !== null && i === selected) {
+      sqEl.classList.add('selected');
+    }
+    if (legalMoves.includes(i)) {
+      sqEl.classList.add('legal');
+      if (board[i]) sqEl.classList.add('occupied');
+    }
+
+    if (inCheck(board, turn)) {
+      const ki = findKing(board, turn);
+      if (i === ki) sqEl.classList.add('check-sq');
+    }
+
+    if (board[i]) {
+      const color = pieceColor(board[i]);
+      const type  = pieceType(board[i]);
+      const pieceEl = document.createElement('span');
+      pieceEl.className = 'piece ' + (color === 'w' ? 'white' : 'black');
+      pieceEl.classList.add('piece', color === 'w' ? 'white' : 'black', type.toLowerCase());
+      pieceEl.textContent = GLYPHS[board[i]];
+      sqEl.appendChild(pieceEl);
+    }
+
+    sqEl.addEventListener('click', () => handleClick(i));
+    boardEl.appendChild(sqEl);
+  }
+}
+
+function updateUI() {
+  const turnName = turn === 'w' ? 'WHITE' : 'BLACK';
+  document.getElementById('turnDisp').textContent = turnName;
+  const log = document.getElementById('logbar');
+  log.innerHTML = '';
+  if (moveHistory.length === 0) {
+    log.innerHTML = '<span class="move-log">—</span>';
+  } else {
+    moveHistory.slice(-14).forEach(m => {
+      const sp = document.createElement('span');
+      sp.className = 'move-log ' + (m.color === 'w' ? 'w' : 'b');
+      sp.textContent = m.notation;
+      log.appendChild(sp);
+    });
+  }
+}
+
+function setStatus(msg) {
+  document.getElementById('statusMsg').textContent = msg;
+}
+
+function handleClick(i) {
+  if (state !== 'running') return;
+  if (promoCallback) return;
+
+  if (selected === null) {
+    if (board[i] && pieceColor(board[i]) === turn) {
+      selected = i;
+      legalMoves = getLegalMoves(board, i, castleRights, enPassantSq, turn);
+      setStatus(sqName(i) + ' انتخاب شد');
+      sound.playSelect();
+      renderBoard();
+    }
+  } else {
+    if (legalMoves.includes(i)) {
+      const piece = board[selected];
+      const type  = pieceType(piece);
+      const color = pieceColor(piece);
+      const tr    = row(i);
+      if (type === 'P' && (tr === 0 || tr === 7)) {
+        showPromotion(color, selected, i);
+      } else {
+        executeMove(selected, i, null);
+      }
+    } else if (board[i] && pieceColor(board[i]) === turn) {
+      selected = i;
+      legalMoves = getLegalMoves(board, i, castleRights, enPassantSq, turn);
+      setStatus(sqName(i) + ' انتخاب شد');
+      sound.playSelect();
+      renderBoard();
+    } else {
+      selected = null;
+      legalMoves = [];
+      setStatus('—');
+      renderBoard();
+    }
+  }
+}
+
+function executeMove(from, to, promoType) {
+  const piece = board[from];
+  const color = pieceColor(piece);
+  const type  = pieceType(piece);
+  const captured = board[to];
+
+  // play appropriate sound
+  if (captured) {
+    sound.playCapture();
+  } else if (type === 'K' && Math.abs(col(from) - col(to)) === 2) {
+    sound.playCastle();
+  } else {
+    sound.playMove();
+  }
+
+  const { nb, newCr, newEp } = applyMove(board, from, to, promoType, castleRights, enPassantSq);
+
+  board = nb;
+  castleRights = newCr;
+  enPassantSq = newEp;
+  lastMove = { from, to };
+
+  let notation = '';
+  if (type === 'K' && Math.abs(col(from) - col(to)) === 2) {
+    notation = col(to) === 6 ? 'O-O' : 'O-O-O';
+  } else {
+    const fromName = sqName(from);
+    const toName   = sqName(to);
+    notation = (type !== 'P' ? type : '') + fromName.toLowerCase() + (captured ? 'x' : '-') + toName.toLowerCase();
+    if (promoType) {
+      notation += '=' + promoType;
+      sound.playPromotion();
+    }
+  }
+
+  turn = enemy(color);
+  if (color === 'b') fullMove++;
+  halfMove = (type === 'P' || captured) ? 0 : halfMove + 1;
+
+  const check = inCheck(board, turn);
+  const hasMove = hasAnyLegalMove(board, turn, castleRights, enPassantSq);
+
+  if (check && !hasMove) {
+    notation += '#';
+    moveHistory.push({ color, notation });
+    selected = null; legalMoves = [];
+    renderBoard(); updateUI();
+    sound.playCheckmate();
+    endGame('// CHECKMATE', (color === 'w' ? 'سفید' : 'سیاه') + ' برنده شد!');
+    return;
+  } else if (!check && !hasMove) {
+    moveHistory.push({ color, notation });
+    selected = null; legalMoves = [];
+    renderBoard(); updateUI();
+    sound.playStalemate();
+    endGame('// STALEMATE', 'مساوی — بن‌بست');
+    return;
+  } else if (check) {
+    notation += '+';
+    setStatus('شاه در کشیش!');
+    sound.playCheck();
+  } else if (halfMove >= 100) {
+    moveHistory.push({ color, notation });
+    selected = null; legalMoves = [];
+    renderBoard(); updateUI();
+    sound.playStalemate();
+    endGame('// DRAW', 'قانون پنجاه حرکت');
+    return;
+  } else {
+    setStatus('—');
+  }
+
+  moveHistory.push({ color, notation });
+  selected = null;
+  legalMoves = [];
+  renderBoard();
+  updateUI();
+}
+
+function showPromotion(color, from, to) {
+  const modal = document.getElementById('promo-modal');
+  const choices = document.getElementById('promo-choices');
+  modal.classList.remove('hidden');
+  choices.innerHTML = '';
+  ['Q','R','B','N'].forEach(t => {
+    const btn = document.createElement('button');
+    btn.className = 'promo-btn';
+    btn.textContent = GLYPHS[color+t];
+    btn.addEventListener('click', () => {
+      modal.classList.add('hidden');
+      promoCallback = null;
+      executeMove(from, to, t);
+    });
+    choices.appendChild(btn);
+  });
+  promoCallback = true;
+}
+
+function endGame(title, sub) {
+  state = 'end';
+  document.getElementById('endTitle').textContent = title;
+  document.getElementById('endSub').textContent   = sub;
+  document.getElementById('endScreen').classList.remove('hidden');
+}
+
+function startGame() {
+  ['startScreen','endScreen','pauseScreen'].forEach(id =>
+    document.getElementById(id).classList.add('hidden'));
+  document.getElementById('promo-modal').classList.add('hidden');
+  initGame();
+  state = 'running';
+  sound.playStart();
+}
+
+function togglePause() {
+  if (state === 'running') {
+    state = 'paused';
+    document.getElementById('pauseScreen').classList.remove('hidden');
+    sound.playPause();
+  } else if (state === 'paused') {
+    state = 'running';
+    document.getElementById('pauseScreen').classList.add('hidden');
+    sound.playResume();
+  }
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (state === 'running' || state === 'paused') { e.preventDefault(); togglePause(); }
+  }
+  if (e.key === 'r' || e.key === 'R') {
+    e.preventDefault();
+    startGame();
+  }
+});
+
+document.getElementById('btnStart').addEventListener('click', startGame);
+document.getElementById('btnRestart').addEventListener('click', startGame);
+
+state = 'start';
+initGame();
+renderBoard();
+
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,4060 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>[ TANK // نبرد زرهی ]</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink-bg:     #0a0a08;
+    --ink-deep:   #111110;
+    --ink-surface:#202020;
+    --ink-border: #333330;
+    --ink-bright: #555550;
+    --phosphor:   #e8e4d8;
+    --phosphor-dim:#a8a49a;
+    --phosphor-faint:#666660;
+    --phosphor-glow: rgba(232,228,216,0.12);
+    --red:        #c44;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--ink-bg);
+    color: var(--phosphor);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0px, transparent 3px,
+      rgba(0,0,0,0.08) 3px, rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+    z-index: 100;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.025'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 99;
+  }
+
+  #shell {
+    width: 420px;
+    border: 1px solid var(--ink-bright);
+    background: var(--ink-deep);
+    box-shadow: 0 0 40px rgba(0,0,0,0.8), 0 0 1px var(--ink-bright) inset;
+    position: relative;
+  }
+
+  #titlebar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--ink-border);
+    background: var(--ink-surface);
+  }
+  #titlebar .ttl {
+    font-size: 0.7rem;
+    letter-spacing: 2px;
+    color: var(--phosphor-dim);
+    text-transform: uppercase;
+  }
+  #titlebar .score-box {
+    font-size: 0.68rem;
+    color: var(--phosphor-faint);
+    letter-spacing: 1px;
+  }
+  #titlebar .score-box span { color: var(--phosphor); }
+
+  #arena {
+    position: relative;
+    width: 100%;
+    background: var(--ink-bg);
+    line-height: 0;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    image-rendering: pixelated;
+  }
+
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(10,10,8,0.88);
+    gap: 16px;
+    transition: opacity 0.2s;
+  }
+  .overlay.hidden { display: none; }
+
+  .overlay-title {
+    font-size: 1.1rem;
+    letter-spacing: 4px;
+    color: var(--phosphor);
+    text-shadow: 0 0 12px var(--phosphor-dim);
+  }
+  .overlay-sub {
+    font-size: 0.65rem;
+    color: var(--phosphor-faint);
+    letter-spacing: 2px;
+    text-align: center;
+    line-height: 2;
+  }
+  .overlay-score {
+    font-size: 0.75rem;
+    color: var(--phosphor-dim);
+    letter-spacing: 2px;
+  }
+  .overlay-score b { color: var(--phosphor); font-weight: normal; }
+
+  .btn-start {
+    margin-top: 4px;
+    background: transparent;
+    border: 1px solid var(--ink-bright);
+    color: var(--phosphor-dim);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 3px;
+    padding: 8px 28px;
+    cursor: pointer;
+    transition: 0.15s;
+    text-transform: uppercase;
+  }
+  .btn-start:hover {
+    border-color: var(--phosphor-dim);
+    color: var(--phosphor);
+    box-shadow: 0 0 10px var(--phosphor-glow);
+  }
+
+  #statusbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 12px;
+    border-top: 1px solid var(--ink-border);
+    background: var(--ink-surface);
+  }
+  #statusbar .hint {
+    font-size: 0.6rem;
+    color: var(--phosphor-faint);
+    letter-spacing: 1.5px;
+  }
+  #statusbar .lives-display {
+    font-size: 0.6rem;
+    color: var(--phosphor-faint);
+    letter-spacing: 1px;
+  }
+  #statusbar .lives-display span { color: var(--phosphor-dim); }
+
+  #joystick-wrap {
+    position: relative;
+    width: 110px;
+    height: 110px;
+    flex-shrink: 0;
+  }
+  #joystick-base {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: var(--ink-surface);
+    border: 1px solid var(--ink-border);
+    touch-action: none;
+  }
+  #joystick-guide {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    pointer-events: none;
+  }
+  /* crosshair lines */
+  #joystick-guide::before,
+  #joystick-guide::after {
+    content: '';
+    position: absolute;
+    background: var(--ink-border);
+  }
+  #joystick-guide::before { left: 50%; top: 14%; width: 1px; height: 72%; transform: translateX(-50%); }
+  #joystick-guide::after  { top: 50%; left: 14%; height: 1px; width: 72%; transform: translateY(-50%); }
+  #joystick-knob {
+    position: absolute;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--ink-bright);
+    border: 1.5px solid var(--phosphor-dim);
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    transition: box-shadow 0.1s;
+    box-shadow: 0 0 8px rgba(255,255,255,0.1);
+  }
+  #joystick-knob.active {
+    background: var(--ink-bright);
+    border-color: var(--phosphor);
+    box-shadow: 0 0 14px rgba(255,255,255,0.3);
+  }
+  /* direction arrows on base */
+  #joystick-arrows {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .joy-arrow {
+    position: absolute;
+    color: var(--ink-border);
+    font-size: 9px;
+    line-height: 1;
+    font-family: monospace;
+  }
+  .joy-arrow.up    { top: 6px;  left: 50%; transform: translateX(-50%); }
+  .joy-arrow.down  { bottom: 6px; left: 50%; transform: translateX(-50%); }
+  .joy-arrow.left  { left: 6px; top: 50%; transform: translateY(-50%); }
+  .joy-arrow.right { right: 6px; top: 50%; transform: translateY(-50%); }
+
+  #fire-btn {
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    background: var(--ink-surface);
+    border: 1px solid var(--ink-bright);
+    color: var(--phosphor-dim);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 1px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: 0.1s;
+    margin-left: 12px;
+  }
+  #fire-btn:active { background: var(--ink-bright); color: var(--phosphor); }
+
+  #radio-btn {
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    background: var(--ink-surface);
+    border: 1px solid var(--ink-border);
+    color: var(--phosphor-faint);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 1px;
+    cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: border-color 0.15s, color 0.15s, box-shadow 0.15s;
+    margin-right: 8px;
+    gap: 0;
+    padding: 4px 2px 5px;
+  }
+  #radio-btn:not(:disabled):active { background: var(--ink-bright); color: var(--phosphor); }
+  #radio-btn.ready {
+    border-color: #4af;
+    color: #4af;
+    box-shadow: 0 0 10px rgba(68,170,255,0.3);
+    animation: radio-pulse 1s ease-in-out infinite alternate;
+  }
+  #radio-btn:disabled { opacity: 0.35; cursor: default; }
+  @keyframes radio-pulse {
+    from { box-shadow: 0 0 6px rgba(68,170,255,0.2); }
+    to   { box-shadow: 0 0 16px rgba(68,170,255,0.6); }
+  }
+
+  #power-bar {
+    padding: 8px 12px;
+    background: var(--ink-surface);
+    border-top: 1px solid var(--ink-border);
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+  }
+
+  .power-slot {
+    position: relative;
+    width: 50px; height: 50px;
+    background: var(--ink-deep);
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    user-select: none; -webkit-tap-highlight-color: transparent;
+    flex-shrink: 0;
+    color: var(--phosphor-faint);
+    transition: color 0.15s;
+  }
+  .power-slot:disabled { cursor: default; }
+  .power-slot svg.power-icon { position: relative; z-index: 2; width: 20px; height: 20px; }
+  .power-slot .power-ring {
+    position: absolute; inset: 0;
+    transform: rotate(-90deg);
+  }
+  .power-slot .ring-track { fill: none; stroke: var(--ink-border); stroke-width: 3; }
+  .power-slot .ring-fill  { fill: none; stroke: var(--phosphor-faint); stroke-width: 3; stroke-linecap: round; transition: stroke-dashoffset 0.2s linear, stroke 0.15s; }
+  .power-slot .power-badge {
+    position: absolute;
+    top: -3px; right: -3px;
+    min-width: 14px; height: 14px;
+    border-radius: 7px;
+    background: var(--ink-bg);
+    border: 1px solid currentColor;
+    font-size: 0.5rem;
+    line-height: 14px;
+    text-align: center;
+    padding: 0 2px;
+    z-index: 3;
+    display: none;
+  }
+  .power-slot .power-badge.show { display: block; }
+
+  .power-slot.ready { color: var(--slot-color); animation: slot-pulse 1s ease-in-out infinite alternate; }
+  .power-slot.ready .ring-fill { stroke: var(--slot-color); }
+  @keyframes slot-pulse {
+    from { filter: drop-shadow(0 0 2px var(--slot-glow)); }
+    to   { filter: drop-shadow(0 0 8px var(--slot-glow)); }
+  }
+  .power-slot.armed { color: #ffd23d; animation: slot-armed 0.5s ease-in-out infinite alternate; }
+  .power-slot.armed .ring-fill { stroke: #ffd23d; }
+  @keyframes slot-armed {
+    from { filter: drop-shadow(0 0 3px rgba(255,210,61,0.5)); }
+    to   { filter: drop-shadow(0 0 10px rgba(255,210,61,0.9)); }
+  }
+  .power-slot:disabled { opacity: 0.55; }
+  .power-slot:not(:disabled):active svg.power-icon { transform: scale(0.88); }
+
+  #radio-slot   { --slot-color: #4af;    --slot-glow: rgba(68,170,255,0.6); }
+  #ally-slot    { --slot-color: #44ccff; --slot-glow: rgba(68,204,255,0.6); }
+  #turret-slot  { --slot-color: #ff8a3d; --slot-glow: rgba(255,138,61,0.6); }
+  #freeze-slot  { --slot-color: #5fd8ff; --slot-glow: rgba(95,216,255,0.6); }
+
+  #placement-hint {
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(10,10,8,0.85);
+    border: 1px solid #ffd23d;
+    color: #ffd23d;
+    font-size: 0.58rem;
+    letter-spacing: 1.5px;
+    padding: 5px 12px;
+    pointer-events: none;
+    white-space: nowrap;
+    box-shadow: 0 0 12px rgba(255,210,61,0.4);
+    animation: slot-armed 0.5s ease-in-out infinite alternate;
+    z-index: 5;
+  }
+  #placement-hint.hidden { display: none; }
+
+  #freeze-overlay {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 50%, rgba(95,216,255,0.10), rgba(95,216,255,0.22));
+    border: 2px solid rgba(160,230,255,0.55);
+    box-shadow: inset 0 0 40px rgba(95,216,255,0.35);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+    z-index: 4;
+  }
+  #freeze-overlay.active { opacity: 1; }
+
+  #ally-btn {
+    width: 44px; height: 44px;
+    background: var(--ink-surface);
+    border: 1px solid var(--ink-border);
+    color: var(--phosphor-faint);
+    font-family: 'Share Tech Mono', monospace;
+    cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    user-select: none; -webkit-tap-highlight-color: transparent;
+    transition: border-color 0.15s, color 0.15s, box-shadow 0.15s;
+    flex-shrink: 0; padding: 3px 2px 4px; gap: 0;
+  }
+  #ally-btn.ready { border-color: #44ccff; color: #44ccff; box-shadow: 0 0 10px rgba(68,204,255,0.3); animation: ally-btn-pulse 1s ease-in-out infinite alternate; }
+  @keyframes ally-btn-pulse { from { box-shadow: 0 0 6px rgba(68,204,255,0.2); } to { box-shadow: 0 0 16px rgba(68,204,255,0.6); } }
+  #ally-btn:disabled { opacity: 0.3; cursor: default; }
+  #ally-btn:not(:disabled):active { background: var(--ink-bright); color: var(--phosphor); }
+
+  #mobile-controls {
+    display: none;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px 14px;
+    background: var(--ink-deep);
+    border-top: 1px solid var(--ink-border);
+    direction: ltr;
+    gap: 8px;
+  }
+
+  @media (max-width: 480px) {
+    #shell { width: 100vw; border-left: none; border-right: none; }
+    #mobile-controls { display: flex; }
+  }
+  @media (hover: none) {
+    #mobile-controls { display: flex; }
+  }
+</style>
+<style>.back-to-launcher{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;background:transparent;border:1px solid var(--ink-border);color:var(--phosphor-dim);font-family:inherit;font-size:0.62rem;letter-spacing:2px;text-transform:uppercase;cursor:pointer;text-decoration:none;transition:all 0.2s;}.back-to-launcher:hover{border-color:var(--phosphor);color:var(--phosphor);background:rgba(255,255,255,0.05);}</style>
+</head>
+<body>
+
+<div id="shell">
+  <div id="titlebar">
+    <a class="back-to-launcher" onclick="window.location.href='GameLauncher_v2.html'">&#8592; LAUNCHER</a>
+    <div class="ttl">[ TANK // SYS ]</div>
+    <div class="score-box">
+      SCORE <span id="scoreDisp">۰</span>
+      &nbsp;|&nbsp;
+      BEST <span id="bestDisp">۰</span>
+    </div>
+  </div>
+
+  <div id="arena">
+    <canvas id="cv"></canvas>
+
+    <div class="overlay" id="startScreen">
+      <div class="overlay-title">// TANK</div>
+      <div class="overlay-sub">
+        برای شروع <b style="color:var(--phosphor-dim)">Space</b> بزنید<br>
+        یا روی دکمه‌ی زیر کلیک کنید
+      </div>
+      <button class="btn-start" id="btnStart">[ START ]</button>
+      <div class="overlay-sub" style="font-size:0.58rem">
+        ← → ↑ ↓ &nbsp;یک‌بار چرخش، دوبار حرکت&nbsp; | &nbsp;Space&nbsp;شلیک&nbsp; | &nbsp;R&nbsp;بیسیم&nbsp; | &nbsp;Y&nbsp;توپ&nbsp; | &nbsp;F&nbsp;انجماد&nbsp; | &nbsp;ESC&nbsp;توقف
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="pauseScreen">
+      <div class="overlay-title">// PAUSED</div>
+      <div class="overlay-sub">Space یا ESC برای ادامه</div>
+    </div>
+
+    <div class="overlay hidden" id="gameOverScreen">
+      <div class="overlay-title">// DESTROYED</div>
+      <div class="overlay-score" id="goScore"></div>
+      <div id="goStats" style="font-size:0.55rem;color:var(--phosphor-faint);letter-spacing:1.5px;margin:6px 0 10px;line-height:1.9;text-align:center"></div>
+      <button class="btn-start" id="btnRestart">[ RESTART ]</button>
+    </div>
+
+    <div id="placement-hint" class="hidden">روی صفحه بزن تا توپ کار گذاشته شه</div>
+    <div id="freeze-overlay"></div>
+  </div>
+
+  <div id="statusbar">
+    <div class="hint">یک‌بار = چرخش &nbsp;|&nbsp; دوبار = حرکت &nbsp;|&nbsp; SPACE شلیک &nbsp;|&nbsp; R بیسیم &nbsp;|&nbsp; T متحد &nbsp;|&nbsp; Y توپ &nbsp;|&nbsp; F انجماد</div>
+    <div class="lives-display">LIVES <span id="livesDisp">■ ■ ■</span></div>
+  </div>
+
+  <div id="power-bar">
+    <button id="radio-slot" class="power-slot" disabled>
+      <svg class="power-ring" viewBox="0 0 50 50">
+        <circle class="ring-track" cx="25" cy="25" r="21"/>
+        <circle class="ring-fill" id="radio-ring" cx="25" cy="25" r="21" stroke-dasharray="132" stroke-dashoffset="132"/>
+      </svg>
+      <svg class="power-icon" viewBox="0 0 26 24" fill="none">
+        <line x1="13" y1="23" x2="13" y2="11" stroke="currentColor" stroke-width="2" stroke-linecap="square"/>
+        <line x1="13" y1="21" x2="7" y2="24" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/>
+        <line x1="13" y1="21" x2="19" y2="24" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/>
+        <path d="M8 14 Q13 7 18 14" stroke="currentColor" stroke-width="1.5" fill="none"/>
+        <path d="M5 17 Q13 4 21 17" stroke="currentColor" stroke-width="1.2" fill="none" opacity="0.65"/>
+        <path d="M2 20 Q13 1 24 20" stroke="currentColor" stroke-width="1" fill="none" opacity="0.35"/>
+        <rect x="11.5" y="9" width="3" height="3" fill="currentColor"/>
+      </svg>
+    </button>
+
+    <button id="ally-slot" class="power-slot" disabled>
+      <svg class="power-ring" viewBox="0 0 50 50">
+        <circle class="ring-track" cx="25" cy="25" r="21"/>
+        <circle class="ring-fill" id="ally-ring" cx="25" cy="25" r="21" stroke-dasharray="132" stroke-dashoffset="132"/>
+      </svg>
+      <svg class="power-icon" viewBox="0 0 22 22" fill="none">
+        <rect x="4" y="8" width="14" height="9" rx="1" fill="currentColor" opacity="0.9"/>
+        <rect x="2" y="14" width="4" height="3" fill="currentColor"/>
+        <rect x="16" y="14" width="4" height="3" fill="currentColor"/>
+        <rect x="8" y="5" width="6" height="5" fill="currentColor" opacity="0.8"/>
+        <rect x="9.5" y="2" width="3" height="5" fill="currentColor"/>
+        <rect x="9" y="10" width="1.5" height="1.5" fill="#0a0a08"/>
+        <rect x="11.5" y="10" width="1.5" height="1.5" fill="#0a0a08"/>
+      </svg>
+    </button>
+
+    <button id="turret-slot" class="power-slot" disabled>
+      <svg class="power-ring" viewBox="0 0 50 50">
+        <circle class="ring-track" cx="25" cy="25" r="21"/>
+        <circle class="ring-fill" id="turret-ring" cx="25" cy="25" r="21" stroke-dasharray="132" stroke-dashoffset="132"/>
+      </svg>
+      <svg class="power-icon" viewBox="0 0 20 20" fill="none">
+        <circle cx="10" cy="13" r="6" fill="currentColor" opacity="0.85"/>
+        <rect x="9" y="2" width="2" height="8" fill="currentColor"/>
+        <circle cx="10" cy="13" r="2" fill="#0a0a08"/>
+      </svg>
+      <span class="power-badge" id="turret-badge">0</span>
+    </button>
+
+    <button id="freeze-slot" class="power-slot" disabled>
+      <svg class="power-ring" viewBox="0 0 50 50">
+        <circle class="ring-track" cx="25" cy="25" r="21"/>
+        <circle class="ring-fill" id="freeze-ring" cx="25" cy="25" r="21" stroke-dasharray="132" stroke-dashoffset="132"/>
+      </svg>
+      <svg class="power-icon" viewBox="0 0 20 20" fill="none">
+        <g stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
+          <line x1="10" y1="2" x2="10" y2="18"/>
+          <line x1="3" y1="6" x2="17" y2="14"/>
+          <line x1="3" y1="14" x2="17" y2="6"/>
+        </g>
+        <g stroke="currentColor" stroke-width="1.1" stroke-linecap="round">
+          <path d="M10 2 L8 4.2 M10 2 L12 4.2"/>
+          <path d="M10 18 L8 15.8 M10 18 L12 15.8"/>
+          <path d="M3 6 L4.6 8.2 M3 6 L5.6 5.6"/>
+          <path d="M17 14 L15.4 11.8 M17 14 L14.4 14.4"/>
+          <path d="M3 14 L5.6 14.4 M3 14 L4.6 11.8"/>
+          <path d="M17 6 L14.4 5.6 M17 6 L15.4 8.2"/>
+        </g>
+      </svg>
+      <span class="power-badge" id="freeze-badge">0</span>
+    </button>
+  </div>
+
+  <div id="mobile-controls">
+    <div id="joystick-wrap">
+      <div id="joystick-base">
+        <div id="joystick-guide"></div>
+        <div id="joystick-arrows">
+          <span class="joy-arrow up">▲</span>
+          <span class="joy-arrow down">▼</span>
+          <span class="joy-arrow left">◄</span>
+          <span class="joy-arrow right">►</span>
+        </div>
+        <div id="joystick-knob"></div>
+      </div>
+    </div>
+    <button id="fire-btn">FIRE</button>
+  </div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  /* ========== سیستم صوتی ========== */
+  class SoundEngine {
+    constructor() {
+      this.audioCtx = null;
+      this.enabled  = true;
+      this.engineOsc = null;
+      this.engineGain = null;
+      this._initOnInteraction();
+    }
+
+    _initOnInteraction() {
+      const init = () => {
+        if (this.audioCtx) return;
+        try {
+          this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          this.audioCtx.resume();
+        } catch(e) { this.enabled = false; }
+        document.removeEventListener('click',      init);
+        document.removeEventListener('touchstart', init);
+        document.removeEventListener('keydown',    init);
+      };
+      document.addEventListener('click',      init);
+      document.addEventListener('touchstart', init);
+      document.addEventListener('keydown',    init);
+    }
+
+    _ok() {
+      if (!this.enabled || !this.audioCtx) return false;
+      if (this.audioCtx.state === 'suspended') this.audioCtx.resume();
+      return true;
+    }
+
+    /* کمکی: ساخت یک نت ساده */
+    _tone(freq, dur, type = 'square', vol = 0.18, startTime = 0) {
+      if (!this._ok()) return;
+      try {
+        const ac  = this.audioCtx;
+        const now = ac.currentTime + startTime;
+        const osc = ac.createOscillator();
+        const g   = ac.createGain();
+        osc.connect(g); g.connect(ac.destination);
+        osc.type = type;
+        osc.frequency.value = freq;
+        g.gain.setValueAtTime(vol, now);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.start(now);
+        osc.stop(now + dur);
+      } catch(e) {}
+    }
+
+    /* کمکی: نویز سفید کوتاه */
+    _noise(dur, vol = 0.3, startTime = 0) {
+      if (!this._ok()) return;
+      try {
+        const ac  = this.audioCtx;
+        const now = ac.currentTime + startTime;
+        const sr  = ac.sampleRate;
+        const buf = ac.createBuffer(1, Math.ceil(sr * dur), sr);
+        const d   = buf.getChannelData(0);
+        for (let i = 0; i < d.length; i++)
+          d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (d.length * 0.2));
+        const src = ac.createBufferSource();
+        const g   = ac.createGain();
+        src.buffer = buf;
+        src.connect(g); g.connect(ac.destination);
+        g.gain.setValueAtTime(vol, now);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        src.start(now);
+      } catch(e) {}
+    }
+
+    /* شلیک بازیکن */
+    playShoot() {
+      if (!this._ok()) return;
+      // یک پالس کوتاه تیز + کمی نویز
+      this._tone(440,  0.04, 'square',   0.15);
+      this._tone(220,  0.08, 'sawtooth', 0.10);
+      this._noise(0.06, 0.12);
+    }
+
+    /* شلیک لیزر (لول ۲) */
+    playLaser() {
+      if (!this._ok()) return;
+      try {
+        const ac  = this.audioCtx;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const g   = ac.createGain();
+        osc.connect(g); g.connect(ac.destination);
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(900, now);
+        osc.frequency.exponentialRampToValueAtTime(180, now + 0.18);
+        g.gain.setValueAtTime(0.22, now);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+        osc.start(now); osc.stop(now + 0.18);
+      } catch(e) {}
+    }
+
+    /* لیزر سه‌گانه لول ۳ */
+    playTripleLaser() {
+      if (!this._ok()) return;
+      try {
+        const ac  = this.audioCtx;
+        const now = ac.currentTime;
+        [0, 0.04, 0.08].forEach((delay, i) => {
+          const freq = [900, 750, 1050][i];
+          const osc  = ac.createOscillator();
+          const g    = ac.createGain();
+          osc.connect(g); g.connect(ac.destination);
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(freq, now + delay);
+          osc.frequency.exponentialRampToValueAtTime(150, now + delay + 0.2);
+          g.gain.setValueAtTime(0.18, now + delay);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + delay + 0.2);
+          osc.start(now + delay); osc.stop(now + delay + 0.2);
+        });
+      } catch(e) {}
+    }
+
+    /* انفجار دشمن */
+    playExplosion() {
+      if (!this._ok()) return;
+      this._noise(0.22, 0.35);
+      this._tone(110, 0.18, 'sawtooth', 0.18);
+    }
+
+    /* انفجار باس */
+    playBossExplosion() {
+      if (!this._ok()) return;
+      this._noise(0.45, 0.5);
+      this._tone(80,  0.35, 'sawtooth', 0.3);
+      this._tone(160, 0.25, 'square',   0.2, 0.05);
+      this._tone(60,  0.4,  'sine',     0.25, 0.1);
+    }
+
+    /* ضربه خوردن بازیکن */
+    playHit() {
+      if (!this._ok()) return;
+      this._noise(0.18, 0.4);
+      this._tone(130, 0.2, 'sawtooth', 0.25);
+    }
+
+    /* از دست دادن جان / گیم اوور */
+    playDeath() {
+      if (!this._ok()) return;
+      [200, 160, 120, 90].forEach((f, i) => {
+        this._tone(f, 0.2, 'sawtooth', 0.3, i * 0.15);
+      });
+      this._noise(0.5, 0.4, 0.5);
+    }
+
+    /* شروع بازی */
+    playStart() {
+      [261, 329, 392, 523].forEach((f, i) => {
+        this._tone(f, 0.14, 'square', 0.22, i * 0.09);
+      });
+    }
+
+    /* لول آپ */
+    playLevelUp() {
+      if (!this._ok()) return;
+      [392, 523, 659, 784, 1046].forEach((f, i) => {
+        this._tone(f, 0.18, 'square', 0.25, i * 0.08);
+      });
+    }
+
+    /* گرفتن شیلد */
+    playShield() {
+      if (!this._ok()) return;
+      try {
+        const ac  = this.audioCtx;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const g   = ac.createGain();
+        osc.connect(g); g.connect(ac.destination);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.linearRampToValueAtTime(880, now + 0.15);
+        osc.frequency.linearRampToValueAtTime(660, now + 0.28);
+        g.gain.setValueAtTime(0.25, now);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+        osc.start(now); osc.stop(now + 0.35);
+      } catch(e) {}
+    }
+
+    /* شیلد جذب ضربه */
+    playShieldBlock() {
+      if (!this._ok()) return;
+      this._tone(660, 0.06, 'sine',   0.2);
+      this._tone(440, 0.1,  'square', 0.12, 0.05);
+    }
+
+    /* بیسیم / فراخوانی هواپیما */
+    playRadio() {
+      if (!this._ok()) return;
+      try {
+        const ac  = this.audioCtx;
+        const now = ac.currentTime;
+        // صدای ترانزیستور رادیو: چند بیپ با نویز
+        [0, 0.12, 0.24].forEach(d => {
+          this._tone(1200, 0.07, 'square', 0.2, d);
+          this._noise(0.04, 0.08, d + 0.07);
+        });
+        // تأیید با نت پایین
+        this._tone(440, 0.25, 'sine', 0.22, 0.4);
+        this._tone(523, 0.2,  'sine', 0.18, 0.55);
+      } catch(e) {}
+    }
+
+    /* صدای پرواز هواپیما */
+    playPlaneFlying() {
+      if (!this._ok()) return;
+      try {
+        const ac  = this.audioCtx;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const g   = ac.createGain();
+        osc.connect(g); g.connect(ac.destination);
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.linearRampToValueAtTime(200, now + 0.8);
+        osc.frequency.linearRampToValueAtTime(160, now + 1.6);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.18, now + 0.3);
+        g.gain.linearRampToValueAtTime(0.18, now + 1.3);
+        g.gain.linearRampToValueAtTime(0.0001, now + 1.7);
+        osc.start(now); osc.stop(now + 1.7);
+        // نویز موتور
+        this._noise(1.5, 0.12);
+      } catch(e) {}
+    }
+
+    /* بمب انداختن و انفجار بزرگ */
+    playAirstrikeBomb() {
+      if (!this._ok()) return;
+      // سقوط بمب
+      try {
+        const ac  = this.audioCtx;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const g   = ac.createGain();
+        osc.connect(g); g.connect(ac.destination);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(800, now);
+        osc.frequency.exponentialRampToValueAtTime(120, now + 0.9);
+        g.gain.setValueAtTime(0.15, now);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.9);
+        osc.start(now); osc.stop(now + 0.9);
+      } catch(e) {}
+      // انفجار بزرگ (با تأخیر)
+      setTimeout(() => {
+        this._noise(1.2, 0.7);
+        this._tone(60,  0.8, 'sine',     0.4);
+        this._tone(90,  0.6, 'sawtooth', 0.3, 0.05);
+        this._tone(45,  1.0, 'sine',     0.35, 0.1);
+      }, 900);
+    }
+
+    /* توقف و ادامه */
+    playPause()  {
+      this._tone(440, 0.1, 'sine', 0.18);
+      this._tone(349, 0.15,'sine', 0.18, 0.1);
+    }
+    playResume() {
+      this._tone(349, 0.1, 'sine', 0.18);
+      this._tone(440, 0.15,'sine', 0.18, 0.1);
+    }
+
+    /* حرکت تانک — تک کلیک (کیبورد) */
+    playMove() {
+      if (!this._ok()) return;
+      try {
+        const ac  = this.audioCtx;
+        const now = ac.currentTime;
+        // کلیک تراک + ضربه موتور کوتاه
+        const osc = ac.createOscillator();
+        const g   = ac.createGain();
+        osc.connect(g); g.connect(ac.destination);
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(55 + Math.random() * 20, now);
+        osc.frequency.exponentialRampToValueAtTime(30, now + 0.07);
+        g.gain.setValueAtTime(0.07, now);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
+        osc.start(now); osc.stop(now + 0.07);
+        // کلیک تراک
+        this._noise(0.04, 0.06);
+      } catch(e) {}
+    }
+
+    /* چرخش تانک */
+    playTurn() {
+      if (!this._ok()) return;
+      this._noise(0.05, 0.08);
+      this._tone(40, 0.06, 'square', 0.05);
+    }
+
+    /* شروع موتور پیوسته (joystick نگه داشته) */
+    startEngine() {
+      if (!this._ok()) return;
+      if (this._engineRunning) return;
+      this._engineRunning = true;
+      try {
+        const ac = this.audioCtx;
+        // اسیلاتور اصلی موتور
+        this._engOsc = ac.createOscillator();
+        this._engGain = ac.createGain();
+        // فیلتر پایین‌گذر برای صدای خشن‌تر
+        this._engFilter = ac.createBiquadFilter();
+        this._engFilter.type = 'lowpass';
+        this._engFilter.frequency.value = 180;
+
+        this._engOsc.connect(this._engFilter);
+        this._engFilter.connect(this._engGain);
+        this._engGain.connect(ac.destination);
+
+        this._engOsc.type = 'sawtooth';
+        this._engOsc.frequency.setValueAtTime(42, ac.currentTime);
+        // لرزش موتور
+        this._engOsc.frequency.setValueAtTime(42, ac.currentTime);
+        this._engGain.gain.setValueAtTime(0.0001, ac.currentTime);
+        this._engGain.gain.linearRampToValueAtTime(0.12, ac.currentTime + 0.15);
+        this._engOsc.start(ac.currentTime);
+
+        // نویز تراک
+        this._trackOsc = ac.createOscillator();
+        this._trackGain = ac.createGain();
+        this._trackOsc.connect(this._trackGain);
+        this._trackGain.connect(ac.destination);
+        this._trackOsc.type = 'square';
+        this._trackOsc.frequency.value = 22;
+        this._trackGain.gain.setValueAtTime(0.0001, ac.currentTime);
+        this._trackGain.gain.linearRampToValueAtTime(0.04, ac.currentTime + 0.2);
+        this._trackOsc.start(ac.currentTime);
+
+        // لرزش دوره‌ای موتور با setInterval
+        this._engLFO = setInterval(() => {
+          if (!this._engineRunning || !this._engOsc) return;
+          try {
+            const t = ac.currentTime;
+            const jitter = 38 + Math.random() * 10;
+            this._engOsc.frequency.setValueAtTime(jitter, t);
+          } catch(e) {}
+        }, 80);
+      } catch(e) { this._engineRunning = false; }
+    }
+
+    /* توقف موتور پیوسته */
+    stopEngine() {
+      if (!this._engineRunning) return;
+      this._engineRunning = false;
+      if (this._engLFO) { clearInterval(this._engLFO); this._engLFO = null; }
+      try {
+        const ac  = this.audioCtx;
+        const now = ac.currentTime;
+        if (this._engGain)   { this._engGain.gain.linearRampToValueAtTime(0.0001, now + 0.2); }
+        if (this._trackGain) { this._trackGain.gain.linearRampToValueAtTime(0.0001, now + 0.15); }
+        const eng   = this._engOsc;
+        const track = this._trackOsc;
+        if (eng)   setTimeout(() => { try { eng.stop(); }   catch(e){} }, 220);
+        if (track) setTimeout(() => { try { track.stop(); } catch(e){} }, 180);
+        this._engOsc = null; this._trackOsc = null;
+        this._engGain = null; this._trackGain = null;
+      } catch(e) {}
+    }
+
+    /* ظاهر شدن باس */
+    playBossAppear() {
+      if (!this._ok()) return;
+      [100, 90, 80, 70, 60].forEach((f, i) => {
+        this._tone(f, 0.25, 'sawtooth', 0.28, i * 0.12);
+      });
+      this._noise(0.3, 0.2, 0.5);
+    }
+  }
+
+  const SFX = new SoundEngine();
+
+  const COLS = 21, ROWS = 21;
+  const CELL = 20;
+  const CANVAS_W = COLS * CELL;
+  const CANVAS_H = ROWS * CELL;
+
+  const C = {
+    bg:           '#0a0a08',
+    gridLine:     '#1a1a18',
+    player:       '#e8e4d8',
+    playerGlow:   'rgba(232,228,216,0.35)',
+    enemy:        '#a8a49a',
+    enemyDim:     '#666660',
+    bullet:       '#e8e4d8',
+    bulletGlow:   'rgba(232,228,216,0.6)',
+    enemyBullet:  '#c44444',
+    enemyBulletGlow: 'rgba(196,68,68,0.6)',
+    explosion:    '#e8e4d8',
+    dead:         '#444440',
+    airdrop:      '#4af',
+    airdropGlow:  'rgba(68,170,255,0.5)',
+    shield:       'rgba(68,170,255,0.25)',
+    shieldBorder: 'rgba(68,170,255,0.85)',
+    star:         '#ffd700',
+    starGlow:     'rgba(255,215,0,0.6)',
+    playerLvl2:   '#ffd700',
+    playerLvl2Glow:'rgba(255,215,0,0.5)',
+    playerLvl3:   '#ff3030',
+    playerLvl3Glow:'rgba(255,48,48,0.55)',
+    playerLvl4:   '#b347ff',
+    playerLvl4Glow:'rgba(179,71,255,0.6)',
+    laser:        '#ffd700',
+    laserCore:    '#fff8dc',
+    laserGlow:    'rgba(255,215,0,0.9)',
+    boss:         '#cc3333',
+    bossDamaged:  '#ff6644',
+    bossGlow:     'rgba(204,51,51,0.7)',
+    bossWarning:  'rgba(204,51,51,0.15)',
+    plane:        '#a8d8ff',
+    planeGlow:    'rgba(168,216,255,0.6)',
+    bomb:         '#ffcc44',
+    bombGlow:     'rgba(255,204,68,0.8)',
+    airBlast:     '#ffffff',
+    raider:       '#00ff88',
+    raiderGlow:   'rgba(0,255,136,0.7)',
+    raiderDark:   '#003322',
+    ally:         '#44ccff',
+    allyGlow:     'rgba(68,204,255,0.65)',
+    wall:         '#3a3830',
+    wallBorder:   '#5a5648',
+    wallGlow:     'rgba(90,86,72,0.3)',
+    mine:         '#cc8800',
+    mineGlow:     'rgba(204,136,0,0.6)',
+    mineArmed:    '#ff4400',
+    suicide:      '#ff2244',
+    suicideGlow:  'rgba(255,34,68,0.7)',
+    artillery:    '#7788aa',
+    artilleryGlow:'rgba(119,136,170,0.5)',
+    combo:        '#ffdd00',
+    comboGlow:    'rgba(255,221,0,0.8)',
+    turret:       '#ff8a3d',
+    turretGlow:   'rgba(255,138,61,0.6)',
+    turretDark:   '#5a3a1a',
+    missile:      '#ffd23d',
+    missileGlow:  'rgba(255,210,61,0.85)',
+    missileTrail: 'rgba(255,138,61,0.5)',
+    freeze:       '#5fd8ff',
+    freezeGlow:   'rgba(95,216,255,0.7)',
+  };
+
+  // Barrel drawn pointing UP in local space (negative Y).
+  // angle=0 → barrel faces UP, angle=PI/2 → barrel faces RIGHT, etc.
+  const DIR = {
+    UP:    { x:  0, y: -1, angle:  0          },
+    RIGHT: { x:  1, y:  0, angle:  Math.PI/2  },
+    DOWN:  { x:  0, y:  1, angle:  Math.PI    },
+    LEFT:  { x: -1, y:  0, angle: -Math.PI/2  },
+  };
+
+  const canvas = document.getElementById('cv');
+  const ctx    = canvas.getContext('2d');
+  canvas.width  = CANVAS_W;
+  canvas.height = CANVAS_H;
+
+  let state = 'start';
+  let loopTimer = null;
+  let frameCount = 0;
+
+  // Airstrike system
+  const AIRSTRIKE_KILLS_NEEDED = 30;
+  let airstrikeKills = 0;      // total enemy kills toward next airstrike
+  let airstrikeReady = false;  // true when 30 kills reached
+  let airstrikeActive = false; // true while plane is flying
+  let plane = null;            // { x, y, speed, bombDropped, bombX, bombY, bombFalling, blastFrame, blastMaxFrame }
+  let airstrikeBlast = null;   // big explosion at center
+  let raider = null;
+  let raiderSpawnTimer = 0;
+  let ally = null;              // تانک متحد
+  let allyKillProgress = 0;  // تعداد Raider کشته‌شده برای فراخوان متحد
+  let allyBullets = [];        // تیرهای متحد
+
+  // Turret (homing missile) system
+  const TURRET_KILLS_NEEDED = 15;
+  const TURRET_MAX_CHARGES  = 2;   // حداکثر توپ‌های ذخیره‌شده برای کارگذاری
+  const TURRET_MAX_ACTIVE   = 2;   // حداکثر توپ‌های فعال روی صفحه
+  let turretKills    = 0;          // تعداد کشته‌شده به سمت آنلاک بعدی
+  let turretCharges  = 0;          // تعداد توپ آماده برای کارگذاری
+  let placingTurret   = false;     // حالت انتخاب نقطه روی صفحه
+  let turrets         = [];        // توپ‌های فعال: {x,y,cooldown,hp,...}
+  let homingMissiles  = [];        // راکت‌های حرارت‌یاب در پرواز
+  const TURRET_FIRE_INTERVAL = 70; // فریم بین شلیک هر توپ
+  const MISSILE_SPEED  = 2.6;      // پیکسل در فریم
+  const MISSILE_TURN   = 0.16;     // نرخ چرخش به سمت هدف (رادیان به ازای فریم تقریبی)
+
+  // Freeze (time-stop) system
+  const FREEZE_KILLS_NEEDED = 20;
+  const FREEZE_MAX_CHARGES  = 2;
+  const FREEZE_DURATION     = 100; // فریم (۵ ثانیه با تیک ۵۰ms)
+  let freezeKills   = 0;
+  let freezeCharges = 0;
+  let freezeTimer   = 0;           // فریم باقی‌مانده از انجماد فعال
+
+  // Player level 4: auto-fire homing missiles
+  const PLAYER_MISSILE_INTERVAL = 90; // فریم بین شلیک خودکار راکت بازیکن
+  let playerMissileTimer = 0;
+
+  let walls        = [];
+  let mines        = [];
+  let comboCount   = 0;
+  let comboTimer   = 0;
+  const COMBO_WINDOW = 60;
+  let comboPopups  = [];
+  // آمار بازی
+  let statTotalKills = 0;
+  let statShotsFired = 0;
+  let statShotsHit   = 0;
+  let statMaxCombo   = 0;
+  let statBossKilled = 0;
+
+  let player, bullets, enemies, enemyBullets, explosions, airdrops, stars, laserBeams;
+  let boss = null;          // single boss object or null
+  let bossKills = 0;        // how many bosses defeated
+  let killsSinceBoss = 0;   // tank kills since last boss (or game start)
+  const BOSS_TRIGGER    = 20;  // kills needed to spawn boss
+  const ELITE_THRESHOLD = 200; // score at which enemies and boss evolve
+  let score = 0, best = 0, lives = 3;
+  let spawnInterval, enemyShootInterval;
+  let flashFrames = 0;
+  let deathAnim = 0;
+  let playerLevel = 1; // 1 = normal, 2 = upgraded (2-hit enemies)
+  const SHIELD_DURATION = 200;
+
+  best = parseInt(localStorage.getItem('tank_best') || '0');
+
+  function toBig(n) {
+    const fa = ['۰','۱','۲','۳','۴','۵','۶','۷','۸','۹'];
+    return String(n).replace(/\d/g, d => fa[+d]);
+  }
+
+  function livesStr(n) {
+    const count = Math.max(0, Number(n) || 0);
+    return Array(count).fill('■').join(' ') || '—';
+  }
+
+  function updateUI() {
+    document.getElementById('scoreDisp').textContent = toBig(score);
+    document.getElementById('bestDisp').textContent  = toBig(best);
+    document.getElementById('livesDisp').textContent = livesStr(lives);
+  }
+
+  // محیط دایره با r=21 برابر 2*PI*21 ≈ 131.95 — برای stroke-dasharray/offset حلقه پیشرفت
+  const RING_CIRC = 2 * Math.PI * 21;
+  function setRing(id, pct) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const offset = RING_CIRC * (1 - Math.max(0, Math.min(1, pct)));
+    el.style.strokeDashoffset = offset.toFixed(2);
+  }
+
+  function updateAirstrikeUI() {
+    const pct = Math.min(1, airstrikeKills / AIRSTRIKE_KILLS_NEEDED);
+    setRing('radio-ring', pct);
+    const btn = document.getElementById('radio-slot');
+    const ready = airstrikeReady && !airstrikeActive;
+    btn.disabled = !ready;
+    btn.classList.toggle('ready', ready);
+  }
+
+  function updateAllyUI() {
+    const pct = Math.min(1, allyKillProgress / 5);
+    setRing('ally-ring', pct);
+    const btn = document.getElementById('ally-slot');
+    const ready = allyKillProgress >= 5 && !ally && state === 'running';
+    btn.disabled = !ready;
+    btn.classList.toggle('ready', ready);
+  }
+
+  function updateTurretUI() {
+    const pct = Math.min(1, turretKills / TURRET_KILLS_NEEDED);
+    setRing('turret-ring', pct);
+    const btn = document.getElementById('turret-slot');
+    const badge = document.getElementById('turret-badge');
+    const canPlace = turretCharges > 0 && turrets.length < TURRET_MAX_ACTIVE && state === 'running';
+    badge.textContent = turretCharges;
+    badge.classList.toggle('show', turretCharges > 0);
+    btn.disabled = !canPlace && !placingTurret;
+    btn.classList.toggle('ready', canPlace && !placingTurret);
+    btn.classList.toggle('armed', placingTurret);
+    document.getElementById('placement-hint').classList.toggle('hidden', !placingTurret);
+  }
+
+  function togglePlaceTurret() {
+    if (state !== 'running') return;
+    if (placingTurret) { placingTurret = false; updateTurretUI(); return; }
+    if (turretCharges <= 0 || turrets.length >= TURRET_MAX_ACTIVE) return;
+    placingTurret = true;
+    updateTurretUI();
+  }
+
+  function placeTurretAt(cx, cy) {
+    if (!placingTurret) return false;
+    if (cx < 0 || cx >= COLS || cy < 0 || cy >= ROWS) return false;
+    if (isWall(cx, cy)) return false;
+    if (turrets.some(t => t.x === cx && t.y === cy)) return false;
+    if (boss && boss.x === cx && boss.y === cy) return false;
+    if (enemies.some(e => e.x === cx && e.y === cy)) return false;
+    if (turretCharges <= 0 || turrets.length >= TURRET_MAX_ACTIVE) { placingTurret = false; updateTurretUI(); return false; }
+
+    turretCharges--;
+    turrets.push({ x: cx, y: cy, hp: 1, shootTimer: Math.floor(Math.random() * 20), spawnFrame: frameCount });
+    placingTurret = false;
+    SFX._tone(523, 0.08, 'square', 0.2);
+    SFX._tone(784, 0.1,  'square', 0.22, 0.08);
+    SFX._tone(1046,0.12, 'sine',   0.2,  0.16);
+    updateTurretUI();
+    return true;
+  }
+
+  function updateFreezeUI() {
+    const pct = Math.min(1, freezeKills / FREEZE_KILLS_NEEDED);
+    setRing('freeze-ring', pct);
+    const btn = document.getElementById('freeze-slot');
+    const badge = document.getElementById('freeze-badge');
+    const canUse = freezeCharges > 0 && freezeTimer <= 0 && state === 'running';
+    badge.textContent = freezeCharges;
+    badge.classList.toggle('show', freezeCharges > 0);
+    btn.disabled = !canUse;
+    btn.classList.toggle('ready', canUse);
+  }
+
+  function activateFreeze() {
+    if (state !== 'running') return;
+    if (freezeCharges <= 0 || freezeTimer > 0) return;
+    freezeCharges--;
+    freezeTimer = FREEZE_DURATION;
+    document.getElementById('freeze-overlay').classList.add('active');
+    SFX._tone(1400, 0.1, 'sine', 0.18);
+    SFX._tone(1100, 0.12, 'sine', 0.16, 0.06);
+    SFX._tone(900,  0.16, 'sine', 0.14, 0.12);
+    updateFreezeUI();
+  }
+
+
+  function callAlly() {
+    if (allyKillProgress < 5 || ally || state !== 'running') return;
+    allyKillProgress = 0;
+    // spawn از گوشه‌ای نزدیک بازیکن
+    const side = Math.floor(Math.random() * 4);
+    let ax, ay;
+    if      (side === 0) { ax = Math.max(0, player.x - 3 + Math.floor(Math.random() * 3)); ay = 0; }
+    else if (side === 1) { ax = Math.min(COLS-1, player.x + 1 + Math.floor(Math.random() * 3)); ay = ROWS - 1; }
+    else if (side === 2) { ax = 0; ay = Math.max(0, player.y - 3 + Math.floor(Math.random() * 3)); }
+    else                 { ax = COLS-1; ay = Math.min(ROWS-1, player.y + 1 + Math.floor(Math.random() * 3)); }
+    ally = { x: ax, y: ay, moveTimer: 0, shootTimer: 0, hp: 3, dir: 'UP' };
+    // صدای فراخوان
+    SFX._tone(523, 0.1, 'square', 0.2);
+    SFX._tone(659, 0.1, 'square', 0.18, 0.1);
+    SFX._tone(784, 0.15,'square', 0.22, 0.2);
+    updateAllyUI();
+  }
+
+  function activateAirstrike() {
+    if (!airstrikeReady || airstrikeActive || state !== 'running') return;
+    airstrikeReady = false;
+    airstrikeActive = true;
+    airstrikeKills = 0;
+    SFX.playRadio();
+    setTimeout(() => SFX.playPlaneFlying(), 500);
+    // Plane starts from bottom-left corner, flies diagonally to upper-right area
+    plane = {
+      x: -40,
+      y: CANVAS_H + 20,
+      speed: 5,
+      bombDropped: false,
+      bombX: 0, bombY: 0,
+      bombFalling: false,
+      bombTargetY: CANVAS_H / 2,
+      blastFrame: 0,
+      blastMaxFrame: 0,
+      done: false,
+    };
+    updateAirstrikeUI();
+  }
+
+  /* ── Tank drawing ──
+     Convention: angle=0 means facing RIGHT (East).
+     We draw the tank facing UP in local space, then rotate.
+     So "forward" in local space = negative Y (up).
+  */
+  function drawTank(cx, cy, angle, col, glowCol, isPlayer, level) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+
+    const lvl2 = isPlayer && level === 2;
+    const lvl3 = isPlayer && level === 3;
+    const lvl4 = isPlayer && level === 4;
+    const s = CELL * (lvl4 ? 0.52 : lvl3 ? 0.48 : lvl2 ? 0.44 : 0.38);
+
+    // پالس انرژی پشت تانک لول ۴ (قبل از همه‌چی، تا زیر تانک باشه)
+    if (lvl4) {
+      const auraP = 0.6 + Math.sin(frameCount * 0.15) * 0.4;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 1.55, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(179,71,255,${0.25 + auraP * 0.25})`;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (glowCol) {
+      ctx.shadowColor = glowCol;
+      ctx.shadowBlur  = isPlayer ? (lvl4 ? 26 : lvl3 ? 22 : lvl2 ? 16 : 10) : 5;
+    }
+    ctx.fillStyle = col;
+
+    // body
+    ctx.fillRect(-s, -s * 0.7, s * 2, s * 1.4);
+    // tracks
+    ctx.fillRect(-s - (lvl3 || lvl4 ? 5 : 4), -s * 0.85, lvl3 || lvl4 ? 5 : 4, s * 1.7);
+    ctx.fillRect( s,                          -s * 0.85, lvl3 || lvl4 ? 5 : 4, s * 1.7);
+
+    // extra armour plates on level 3+
+    if (lvl3 || lvl4) {
+      ctx.fillStyle = col;
+      ctx.fillRect(-s * 0.9, -s * 0.85, s * 1.8, s * 0.18);
+      ctx.fillRect(-s * 0.9,  s * 0.67, s * 1.8, s * 0.18);
+      ctx.fillStyle = col;
+    }
+
+    // پادهای راکت حرارت‌یاب روی لول ۴ — کنار بدنه، رو به عقب
+    if (lvl4) {
+      ctx.save();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = C.turret;
+      [-1, 1].forEach(side => {
+        const px2 = side * (s + 6);
+        ctx.fillRect(px2 - 2.2, s * 0.15, 4.4, s * 0.55);
+        // نوک راکت کوچیک داخل پاد
+        ctx.fillStyle = '#fff6e0';
+        ctx.beginPath();
+        ctx.moveTo(px2, s * 0.15 - 3);
+        ctx.lineTo(px2 - 2.2, s * 0.15);
+        ctx.lineTo(px2 + 2.2, s * 0.15);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = C.turret;
+      });
+      ctx.restore();
+    }
+
+    const tb = s * (lvl4 ? 0.72 : lvl3 ? 0.68 : 0.6);
+    ctx.fillRect(-tb / 2, -tb / 2, tb, tb);
+
+    const barrelLen = s * (lvl3 || lvl4 ? 1.3 : 1.1);
+    if (lvl3 || lvl4) {
+      // triple barrel: centre + two side
+      const bw = 2.5, gap = 5;
+      ctx.fillRect(-1.5,       -s * 0.3 - barrelLen * 1.05, 3,  barrelLen * 1.05); // centre (longest)
+      ctx.fillRect(-gap - bw,  -s * 0.3 - barrelLen * 0.8,  bw, barrelLen * 0.8);  // left
+      ctx.fillRect( gap,       -s * 0.3 - barrelLen * 0.8,  bw, barrelLen * 0.8);  // right
+      // نشان روی برج: شش‌ضلعی برای لول ۴، لوزی برای لول ۳
+      ctx.save();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#0a0a08';
+      if (lvl4) {
+        const hr = 4;
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = (i * Math.PI / 3) - Math.PI / 2;
+          const px2 = Math.cos(a) * hr, py2 = Math.sin(a) * hr;
+          i === 0 ? ctx.moveTo(px2, py2) : ctx.lineTo(px2, py2);
+        }
+        ctx.closePath();
+      } else {
+        const dr = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(0, -dr); ctx.lineTo(dr, 0); ctx.lineTo(0, dr); ctx.lineTo(-dr, 0);
+        ctx.closePath();
+      }
+      ctx.fill();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+      ctx.restore();
+    } else if (lvl2) {
+      // double barrel
+      const bw = 2.5, gap = 4;
+      ctx.fillRect(-gap/2 - bw, -s * 0.3 - barrelLen, bw, barrelLen);
+      ctx.fillRect( gap/2,      -s * 0.3 - barrelLen, bw, barrelLen);
+      // star badge on turret
+      ctx.save();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#0a0a08';
+      const sr = 3;
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = (i * Math.PI / 5) - Math.PI / 2;
+        const r = i % 2 === 0 ? sr : sr * 0.45;
+        const px2 = Math.cos(a) * r, py2 = Math.sin(a) * r;
+        i === 0 ? ctx.moveTo(px2, py2) : ctx.lineTo(px2, py2);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    } else {
+      ctx.fillRect(-1.5, -s * 0.3 - barrelLen, 3, barrelLen);
+    }
+
+    ctx.fillStyle = glowCol ? 'rgba(0,0,0,0.3)' : 'rgba(0,0,0,0.2)';
+    ctx.fillRect(-s * 0.5, s * 0.2, s, s * 0.35);
+
+    ctx.shadowBlur = 0;
+    ctx.restore();
+  }
+
+  /* ── Airdrop drawing ── */
+  function drawAirdrop(x, y, pulse) {
+    const cx2 = x * CELL + CELL/2;
+    const cy2 = y * CELL + CELL/2;
+    const r = 6 + Math.sin(pulse * 0.12) * 1.5;
+    ctx.save();
+    ctx.shadowColor = C.airdropGlow;
+    ctx.shadowBlur  = 12;
+    ctx.beginPath();
+    ctx.arc(cx2, cy2, r, 0, Math.PI * 2);
+    ctx.strokeStyle = C.airdrop;
+    ctx.lineWidth   = 1.5;
+    ctx.stroke();
+    ctx.strokeStyle = C.airdrop;
+    ctx.lineWidth   = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx2, cy2 - r * 0.55);
+    ctx.lineTo(cx2, cy2 + r * 0.55);
+    ctx.moveTo(cx2 - r * 0.55, cy2);
+    ctx.lineTo(cx2 + r * 0.55, cy2);
+    ctx.stroke();
+    const paraAlpha = 0.5 + Math.sin(pulse * 0.2) * 0.5;
+    ctx.strokeStyle = `rgba(68,170,255,${paraAlpha})`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx2 - 4, cy2 - r);
+    ctx.quadraticCurveTo(cx2, cy2 - r - 6, cx2 + 4, cy2 - r);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.restore();
+  }
+
+  function drawShield(px, py) {
+    const cx2 = px * CELL + CELL/2;
+    const cy2 = py * CELL + CELL/2;
+    const r   = CELL * 0.72;
+    const pulse = 0.6 + Math.sin(frameCount * 0.15) * 0.4;
+    ctx.save();
+    ctx.shadowColor = C.shieldBorder;
+    ctx.shadowBlur  = 14;
+    ctx.beginPath();
+    ctx.arc(cx2, cy2, r, 0, Math.PI * 2);
+    ctx.fillStyle = C.shield;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(cx2, cy2, r, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(68,170,255,${pulse})`;
+    ctx.lineWidth   = 2;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.restore();
+  }
+
+  /* ── Star (level-up power-up) ── */
+  function drawStar(x, y, pulse) {
+    const cx2 = x * CELL + CELL/2;
+    const cy2 = y * CELL + CELL/2;
+    const outerR = 7 + Math.sin(pulse * 0.1) * 1.2;
+    const innerR = outerR * 0.4;
+    const spikes = 5;
+    ctx.save();
+    ctx.shadowColor = C.starGlow;
+    ctx.shadowBlur  = 14;
+    ctx.beginPath();
+    for (let i = 0; i < spikes * 2; i++) {
+      const angle = (i * Math.PI / spikes) - Math.PI / 2;
+      const r = i % 2 === 0 ? outerR : innerR;
+      const px2 = cx2 + Math.cos(angle) * r;
+      const py2 = cy2 + Math.sin(angle) * r;
+      i === 0 ? ctx.moveTo(px2, py2) : ctx.lineTo(px2, py2);
+    }
+    ctx.closePath();
+    ctx.fillStyle = playerLevel === 2 ? C.playerLvl3 : C.star;
+    ctx.fill();
+    // inner glow ring
+    ctx.beginPath();
+    ctx.arc(cx2, cy2, outerR * 1.3, 0, Math.PI * 2);
+    const alpha = 0.15 + Math.sin(pulse * 0.15) * 0.1;
+    ctx.strokeStyle = `rgba(255,215,0,${alpha})`;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.restore();
+  }
+
+  function spawnStar() {
+    if (playerLevel >= 4 || stars.length > 0) return;
+    let x, y, tries = 0;
+    do {
+      x = Math.floor(Math.random() * COLS);
+      y = Math.floor(Math.random() * ROWS);
+      tries++;
+    } while (
+      tries < 40 && (
+        isWall(x, y) ||
+        (Math.abs(x - player.x) < 2 && Math.abs(y - player.y) < 2) ||
+        enemies.some(e => e.x === x && e.y === y) ||
+        airdrops.some(a => a.x === x && a.y === y)
+      )
+    );
+    if (!isWall(x, y)) stars.push({ x, y, pulse: 0, lifeTime: 400 });
+  }
+
+  /* ── Boss drawing ── */
+  function drawBoss(bx, by, angle, hpRatio) {
+    const cx2 = bx * CELL + CELL/2;
+    const cy2 = by * CELL + CELL/2;
+    const eliteBoss = score >= ELITE_THRESHOLD;
+    const phase3 = eliteBoss && boss && boss.phase === 3;
+    const shielded = eliteBoss && boss && boss.shieldActive > 0;
+
+    ctx.save();
+    ctx.translate(cx2, cy2);
+    ctx.rotate(angle);
+
+    const s = CELL * 0.7;
+    const pulse = 0.8 + Math.sin(frameCount * 0.08) * 0.2;
+
+    // فاز ۳: رنگ نارنجی داغ / معمولی: قرمز
+    const col = phase3
+      ? `rgb(${Math.round(255 * pulse)},${Math.round(80 + 40 * pulse)},0)`
+      : (hpRatio > 0.5 ? C.boss : C.bossDamaged);
+
+    ctx.shadowColor = phase3 ? 'rgba(255,120,0,0.8)' : C.bossGlow;
+    ctx.shadowBlur  = (phase3 ? 24 : 18) * pulse;
+    ctx.fillStyle   = col;
+
+    ctx.fillRect(-s, -s * 0.65, s * 2, s * 1.3);
+    ctx.fillRect(-s - 6, -s * 0.8, 6, s * 1.6);
+    ctx.fillRect( s,     -s * 0.8, 6, s * 1.6);
+
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    for (let i = 0; i < 4; i++) {
+      const ty = -s * 0.65 + i * s * 0.43;
+      ctx.fillRect(-s - 6, ty, 6, 2);
+      ctx.fillRect( s,     ty, 6, 2);
+    }
+
+    // شکستگی روی بدنه در فاز ۳
+    if (phase3) {
+      ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(-s * 0.6, -s * 0.4); ctx.lineTo(-s * 0.2,  s * 0.3); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo( s * 0.3, -s * 0.5); ctx.lineTo( s * 0.6,  s * 0.2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-s * 0.1, -s * 0.6); ctx.lineTo( s * 0.2, -s * 0.1); ctx.stroke();
+    }
+
+    ctx.fillStyle = col;
+    const tb = s * 0.75;
+    ctx.fillRect(-tb / 2, -tb / 2, tb, tb);
+
+    const blen = s * 1.3;
+    const bw   = 3;
+    ctx.fillRect(-7,     -s * 0.28 - blen, bw, blen);
+    ctx.fillRect( 7-bw,  -s * 0.28 - blen, bw, blen);
+    ctx.fillRect(-3,     -s * 0.4 - blen * 1.05, bw - 1, blen * 1.05);
+    ctx.fillRect( 1,     -s * 0.4 - blen * 1.05, bw - 1, blen * 1.05);
+    // فاز نخبه: لول سوم یه لوله اضافه بیرونی
+    if (eliteBoss) {
+      ctx.fillRect(-12,    -s * 0.2 - blen * 0.75, bw - 1, blen * 0.75);
+      ctx.fillRect( 9,     -s * 0.2 - blen * 0.75, bw - 1, blen * 0.75);
+    }
+
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillRect(-s * 0.35, -s * 0.22, s * 0.7, s * 0.44);
+    ctx.fillStyle = phase3 ? 'rgba(255,255,0,0.95)' : (hpRatio > 0.5 ? 'rgba(255,80,80,0.8)' : 'rgba(255,180,0,0.9)');
+    ctx.fillRect(-s * 0.22, -s * 0.12, s * 0.18, s * 0.2);
+    ctx.fillRect( s * 0.04, -s * 0.12, s * 0.18, s * 0.2);
+
+    ctx.shadowBlur = 0;
+    ctx.restore();
+
+    // سپر باس نخبه
+    if (shielded) {
+      const sr   = CELL * 1.1;
+      const salp = 0.5 + Math.sin(frameCount * 0.25) * 0.5;
+      ctx.save();
+      ctx.shadowColor = 'rgba(68,170,255,0.8)';
+      ctx.shadowBlur  = 16;
+      ctx.beginPath();
+      ctx.arc(cx2, cy2, sr, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(68,170,255,0.1)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(cx2, cy2, sr, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(68,170,255,${salp})`;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // HP bar
+    const barW = CELL * 2.8;
+    const barH = 5;
+    const barX = cx2 - barW / 2;
+    const barY = by * CELL - 10;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(barX - 1, barY - 1, barW + 2, barH + 2);
+    const barColor = phase3 ? '#ff6600' : (hpRatio > 0.5 ? '#cc3333' : '#ff6644');
+    ctx.fillStyle = barColor;
+    ctx.fillRect(barX, barY, barW * hpRatio, barH);
+    ctx.strokeStyle = phase3 ? 'rgba(255,100,0,0.6)' : 'rgba(200,50,50,0.6)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(barX - 1, barY - 1, barW + 2, barH + 2);
+
+    // برچسب باس
+    ctx.save();
+    ctx.font = 'bold 8px "Share Tech Mono", monospace';
+    const labelColor = phase3 ? '#ff6600' : (hpRatio > 0.5 ? '#ff4444' : '#ff9900');
+    ctx.fillStyle = labelColor;
+    ctx.textAlign = 'center';
+    ctx.shadowColor = phase3 ? 'rgba(255,100,0,0.9)' : (hpRatio > 0.5 ? C.bossGlow : 'rgba(255,153,0,0.8)');
+    ctx.shadowBlur  = 8;
+    const bossLabel = eliteBoss
+      ? (phase3 ? '[ ELITE BOSS ★★★ ]' : boss && boss.phase === 2 ? '[ ELITE BOSS ★★ ]' : '[ ELITE BOSS ★ ]')
+      : '[ BOSS ]';
+    ctx.fillText(bossLabel, cx2, by * CELL - 14);
+    ctx.restore();
+  }
+
+  /* ── spawn boss ── */
+  function spawnBoss() {
+    // spawn at a random edge, not near player
+    let x, y, tries = 0;
+    do {
+      const side = Math.floor(Math.random() * 4);
+      if (side === 0)      { x = Math.floor(Math.random() * (COLS-4)) + 2; y = 1; }
+      else if (side === 1) { x = Math.floor(Math.random() * (COLS-4)) + 2; y = ROWS - 2; }
+      else if (side === 2) { x = 1;        y = Math.floor(Math.random() * (ROWS-4)) + 2; }
+      else                 { x = COLS - 2; y = Math.floor(Math.random() * (ROWS-4)) + 2; }
+      tries++;
+    } while (tries < 20 && Math.abs(x - player.x) < 5 && Math.abs(y - player.y) < 5);
+
+    const eliteBoss = score >= ELITE_THRESHOLD;
+    const maxHp = eliteBoss
+      ? (bossKills === 0 ? 20 : 28)   // باس نخبه: خیلی قوی‌تر
+      : (bossKills === 0 ? 10 : 15);
+    boss = {
+      x, y,
+      dir: 'DOWN',
+      hp: maxHp,
+      maxHp,
+      moveTimer: 0,
+      shootTimer: 0,
+      phase: 1,
+      shieldActive: 0,
+      shieldCooldown: eliteBoss ? 90 : 9999, // اولین سپر زود فعال می‌شه
+      _zigzag: 0,
+    };
+    SFX.playBossAppear();
+  }
+
+  function spawnAirdrop() {
+    let x, y, tries = 0;
+    do {
+      x = Math.floor(Math.random() * COLS);
+      y = Math.floor(Math.random() * ROWS);
+      tries++;
+    } while (
+      tries < 40 && (
+        isWall(x, y) ||
+        (Math.abs(x - player.x) < 2 && Math.abs(y - player.y) < 2) ||
+        enemies.some(e => e.x === x && e.y === y)
+      )
+    );
+    if (!isWall(x, y)) airdrops.push({ x, y, pulse: 0, lifeTime: 300 });
+  }
+
+  /* ── init ── */
+  function initGame() {
+    const cx = Math.floor(COLS / 2);
+    const cy = Math.floor(ROWS / 2);
+    player = {
+      x: cx, y: cy,
+      dir: 'UP',
+      invincible: 0,    // frames of invincibility after being hit
+      shieldTimer: 0,   // frames remaining for shield
+    };
+    bullets       = [];
+    enemies       = [];
+    enemyBullets  = [];
+    explosions    = [];
+    airdrops      = [];
+    stars         = [];
+    laserBeams    = [];
+    boss          = null;
+    bossKills     = 0;
+    killsSinceBoss = 0;
+    playerLevel   = 1;
+    playerMissileTimer = 0;
+    score  = 0;
+    lives  = 3;
+    frameCount = 0;
+    spawnInterval = 120;       // frames between enemy spawns
+    enemyShootInterval = 90;   // frames between enemy shots
+    flashFrames = 0;
+    deathAnim   = 0;
+    airstrikeKills = 0;
+    airstrikeReady = false;
+    airstrikeActive = false;
+    plane = null;
+    airstrikeBlast = null;
+    raider = null;
+    raiderSpawnTimer = 200 + Math.floor(Math.random() * 200);
+    ally = null;
+    allyKillProgress = 0;
+    allyBullets = [];
+    turretKills    = 0;
+    turretCharges  = 0;
+    placingTurret  = false;
+    turrets        = [];
+    homingMissiles = [];
+    freezeKills    = 0;
+    freezeCharges  = 0;
+    freezeTimer    = 0;
+    document.getElementById('freeze-overlay').classList.remove('active');
+    walls        = generateWalls();
+    mines        = [];
+    comboCount   = 0;
+    comboTimer   = 0;
+    comboPopups  = [];
+    statTotalKills = 0;
+    statShotsFired = 0;
+    statShotsHit   = 0;
+    statMaxCombo   = 0;
+    statBossKilled = 0;
+    updateAirstrikeUI();
+    updateAllyUI();
+    updateTurretUI();
+    updateFreezeUI();
+  }
+
+  /* ── spawn enemy ── */
+  function spawnEnemy() {
+    // pick a random edge cell
+    const side = Math.floor(Math.random() * 4);
+    let x, y, dir;
+    if (side === 0) { x = Math.floor(Math.random() * COLS); y = 0;         dir = 'DOWN';  }
+    else if (side === 1) { x = Math.floor(Math.random() * COLS); y = ROWS-1; dir = 'UP';    }
+    else if (side === 2) { x = 0;        y = Math.floor(Math.random() * ROWS); dir = 'RIGHT'; }
+    else                 { x = COLS-1;   y = Math.floor(Math.random() * ROWS); dir = 'LEFT';  }
+
+    if (Math.abs(x - player.x) < 3 && Math.abs(y - player.y) < 3) return;
+    if (isWall(x, y)) return;
+    enemies.push({ x, y, dir, moveTimer: 0, shootTimer: Math.floor(Math.random() * enemyShootInterval), hp: 1, level: 1, shieldTimer: 0 });
+  }
+
+  /* ── Walls ── */
+  function generateWalls() {
+    const w = [];
+    // چند گروه L/T شکل در میانه صفحه
+    const clusters = [
+      [{x:4,y:5},{x:5,y:5},{x:5,y:6}],
+      [{x:15,y:5},{x:14,y:5},{x:14,y:6}],
+      [{x:4,y:14},{x:5,y:14},{x:5,y:13}],
+      [{x:15,y:14},{x:14,y:14},{x:14,y:13}],
+      [{x:9,y:7},{x:10,y:7},{x:11,y:7}],
+      [{x:9,y:13},{x:10,y:13},{x:11,y:13}],
+      [{x:7,y:10},{x:8,y:10}],
+      [{x:12,y:10},{x:13,y:10}],
+    ];
+    clusters.forEach(cl => cl.forEach(c => {
+      // مطمئن بشیم با spawn بازیکن (مرکز) فاصله داره
+      if (Math.abs(c.x - 10) > 2 || Math.abs(c.y - 10) > 2)
+        w.push({ x: c.x, y: c.y });
+    }));
+    return w;
+  }
+
+  function isWall(x, y) {
+    return walls.some(w => w.x === x && w.y === y);
+  }
+
+  /* ── Suicide tank ── */
+  /* ── Mine layer ── */
+  function dropMine(x, y) {
+    if (mines.length >= 6) return;
+    if (mines.some(m => m.x === x && m.y === y)) return;
+    if (isWall(x, y)) return;
+    mines.push({ x, y, armed: false, timer: 60 }); // 3s قبل از فعال شدن
+  }
+
+  /* ── Combo ── */
+  function registerKill(px, py) {
+    comboCount++;
+    comboTimer = COMBO_WINDOW;
+    statTotalKills++;
+    statShotsHit++;
+    if (comboCount > statMaxCombo) statMaxCombo = comboCount;
+    const mult = Math.min(comboCount, 8);
+    if (comboCount >= 2) {
+      const label = comboCount >= 6 ? `${mult}x ULTRA!!`
+                  : comboCount >= 4 ? `${mult}x COMBO!`
+                  : `${mult}x COMBO`;
+      comboPopups.push({ text: label, x: px * CELL + CELL/2, y: py * CELL, alpha: 1, vy: -1.2 });
+      if (comboCount >= 4) SFX._tone(880 + comboCount * 80, 0.12, 'square', 0.2);
+    }
+    // هر کشتن تانک معمولی هم نوار ally رو پر می‌کنه
+    if (!ally) {
+      allyKillProgress = Math.min(5, allyKillProgress + 1);
+      updateAllyUI();
+    }
+    // پیشرفت به سمت آنلاک توپ حرارت‌یاب — همیشه شمارش می‌شه تا گیر نکنه
+    turretKills++;
+    if (turretKills >= TURRET_KILLS_NEEDED) {
+      turretKills = 0;
+      if (turretCharges < TURRET_MAX_CHARGES) {
+        turretCharges++;
+        SFX._tone(660, 0.08, 'square', 0.18);
+        SFX._tone(880, 0.1,  'square', 0.2, 0.08);
+      }
+    }
+    updateTurretUI();
+    // پیشرفت به سمت آنلاک انجماد دشمنان
+    freezeKills++;
+    if (freezeKills >= FREEZE_KILLS_NEEDED) {
+      freezeKills = 0;
+      if (freezeCharges < FREEZE_MAX_CHARGES) {
+        freezeCharges++;
+        SFX._tone(1568, 0.08, 'sine', 0.16);
+        SFX._tone(2093, 0.1,  'sine', 0.18, 0.08);
+      }
+    }
+    updateFreezeUI();
+    return mult;
+  }
+
+  function drawWalls() {
+    walls.forEach(w => {
+      const wx = w.x * CELL, wy = w.y * CELL;
+      ctx.fillStyle = C.wall;
+      ctx.fillRect(wx + 1, wy + 1, CELL - 2, CELL - 2);
+      // border highlight
+      ctx.strokeStyle = C.wallBorder;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(wx + 1.5, wy + 1.5, CELL - 3, CELL - 3);
+      // crack detail
+      ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(wx + 4, wy + 4); ctx.lineTo(wx + 9, wy + 11);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(wx + 13, wy + 5); ctx.lineTo(wx + 10, wy + 14);
+      ctx.stroke();
+    });
+  }
+
+  function drawMines() {
+    mines.forEach(m => {
+      const mx = m.x * CELL + CELL/2;
+      const my = m.y * CELL + CELL/2;
+      const blink = m.armed && Math.floor(frameCount / 8) % 2 === 0;
+      const col   = blink ? C.mineArmed : C.mine;
+      ctx.save();
+      ctx.shadowColor = m.armed ? 'rgba(255,68,0,0.7)' : C.mineGlow;
+      ctx.shadowBlur  = m.armed ? 10 : 5;
+      // بدنه دایره‌ای
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(mx, my, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      // spike‌ها
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(mx + Math.cos(a) * 4.5, my + Math.sin(a) * 4.5);
+        ctx.lineTo(mx + Math.cos(a) * 7.5, my + Math.sin(a) * 7.5);
+        ctx.stroke();
+      }
+      // نقطه مرکزی
+      ctx.fillStyle = m.armed ? '#ffffff' : '#ffcc44';
+      ctx.beginPath();
+      ctx.arc(mx, my, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+
+  function drawComboPopups() {
+    comboPopups.forEach(p => {
+      ctx.save();
+      ctx.font = `bold ${8 + Math.min(comboCount, 6)}px "Share Tech Mono", monospace`;
+      ctx.fillStyle = `rgba(255,221,0,${p.alpha})`;
+      ctx.textAlign = 'center';
+      ctx.shadowColor = C.comboGlow;
+      ctx.shadowBlur  = 10 * p.alpha;
+      ctx.fillText(p.text, p.x, p.y);
+      ctx.restore();
+    });
+  }
+
+  /* ── Freeze ice overlay (drawn over frozen enemies/raider/boss) ── */
+  function drawFreezeIce(cx2, cy2, radius) {
+    const shimmer = 0.5 + Math.sin(frameCount * 0.2 + cx2 * 0.05) * 0.3;
+    ctx.save();
+    ctx.shadowColor = C.freezeGlow;
+    ctx.shadowBlur  = 8;
+    ctx.beginPath();
+    ctx.arc(cx2, cy2, radius, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(95,216,255,${0.22 + shimmer * 0.12})`;
+    ctx.fill();
+    ctx.strokeStyle = `rgba(200,245,255,${0.6 + shimmer * 0.3})`;
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+
+    // small crystal facets
+    ctx.strokeStyle = 'rgba(220,250,255,0.55)';
+    ctx.lineWidth = 0.8;
+    for (let i = 0; i < 4; i++) {
+      const ang = (Math.PI / 2) * i + frameCount * 0.003;
+      ctx.beginPath();
+      ctx.moveTo(cx2, cy2);
+      ctx.lineTo(cx2 + Math.cos(ang) * radius * 0.8, cy2 + Math.sin(ang) * radius * 0.8);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /* ── Turret (placed by player, fires homing missiles) ── */
+  function drawTurret(t) {
+    const cx2 = t.x * CELL + CELL/2;
+    const cy2 = t.y * CELL + CELL/2;
+    const pulse = 0.7 + Math.sin(frameCount * 0.1 + t.x * 3) * 0.3;
+    const spawnP = Math.min(1, (frameCount - t.spawnFrame) / 10);
+
+    ctx.save();
+    ctx.translate(cx2, cy2);
+    ctx.scale(spawnP, spawnP);
+
+    // base plate (square, anchored)
+    ctx.shadowColor = C.turretGlow;
+    ctx.shadowBlur  = 8 * pulse;
+    ctx.fillStyle = C.turretDark;
+    ctx.fillRect(-CELL * 0.42, -CELL * 0.42, CELL * 0.84, CELL * 0.84);
+    ctx.strokeStyle = C.turret;
+    ctx.lineWidth = 1.3;
+    ctx.strokeRect(-CELL * 0.42, -CELL * 0.42, CELL * 0.84, CELL * 0.84);
+
+    // corner bolts
+    ctx.fillStyle = C.turret;
+    [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([sx,sy]) => {
+      ctx.beginPath();
+      ctx.arc(sx * CELL * 0.32, sy * CELL * 0.32, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // rotating dome
+    const domeAngle = frameCount * 0.05 + t.x;
+    ctx.rotate(domeAngle * 0.15);
+    ctx.beginPath();
+    ctx.arc(0, 0, CELL * 0.3, 0, Math.PI * 2);
+    ctx.fillStyle = C.turret;
+    ctx.fill();
+    ctx.rotate(-domeAngle * 0.15);
+
+    // radar blip core
+    ctx.shadowBlur = 10 * pulse;
+    ctx.fillStyle = '#fff6e0';
+    ctx.beginPath();
+    ctx.arc(0, 0, 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+
+    // sweeping seek radius ring (subtle, decorative)
+    ctx.save();
+    ctx.shadowBlur = 0;
+    ctx.beginPath();
+    ctx.arc(cx2, cy2, CELL * 0.75 * spawnP, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(255,138,61,${0.12 + 0.08 * Math.sin(frameCount * 0.07)})`;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawHomingMissiles() {
+    homingMissiles.forEach(m => {
+      ctx.save();
+      ctx.translate(m.x, m.y);
+      ctx.rotate(m.angle); // local +x = nose direction = actual travel direction
+
+      // thruster trail (behind the tail, pointing backward)
+      const flick = 0.6 + Math.random() * 0.4;
+      ctx.shadowColor = C.missileTrail;
+      ctx.shadowBlur  = 6;
+      ctx.fillStyle = `rgba(255,138,61,${0.55 * flick})`;
+      ctx.beginPath();
+      ctx.moveTo(-5, 2.2);
+      ctx.lineTo(-5 - 6 * flick, 0);
+      ctx.lineTo(-5, -2.2);
+      ctx.closePath();
+      ctx.fill();
+
+      // fins (mounted at the tail, behind the body)
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = C.turret;
+      ctx.beginPath();
+      ctx.moveTo(-3, -1.8);
+      ctx.lineTo(-7, -4.2);
+      ctx.lineTo(-4, -1.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-3, 1.8);
+      ctx.lineTo(-7, 4.2);
+      ctx.lineTo(-4, 1.2);
+      ctx.closePath();
+      ctx.fill();
+
+      // body (slim shaft)
+      ctx.shadowColor = C.missileGlow;
+      ctx.shadowBlur  = 5;
+      ctx.fillStyle = C.missile;
+      ctx.fillRect(-4, -1.6, 7, 3.2);
+
+      // nose cone — long sharp point clearly out front, brightest part
+      ctx.shadowBlur = 9;
+      ctx.fillStyle = '#fff6e0';
+      ctx.beginPath();
+      ctx.moveTo(10, 0);     // tip
+      ctx.lineTo(3, -2.1);
+      ctx.lineTo(3, 2.1);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+    });
+  }
+
+  /* ── Raider ── */
+  function spawnRaider() {
+    if (raider) return;
+    const side = Math.floor(Math.random() * 4);
+    let x, y;
+    if      (side === 0) { x = Math.floor(Math.random() * COLS); y = 0; }
+    else if (side === 1) { x = Math.floor(Math.random() * COLS); y = ROWS - 1; }
+    else if (side === 2) { x = 0;        y = Math.floor(Math.random() * ROWS); }
+    else                 { x = COLS - 1; y = Math.floor(Math.random() * ROWS); }
+    if (Math.abs(x - player.x) < 3 && Math.abs(y - player.y) < 3) return;
+    raider = { x, y, moveTimer: 0, shootTimer: 0, hp: 2, shieldTimer: 0, blinkTimer: 0 };
+    // صدای ورود خاص
+    SFX._tone(1400, 0.05, 'square', 0.22);
+    SFX._tone(1000, 0.08, 'square', 0.18, 0.05);
+    SFX._tone(1600, 0.06, 'square', 0.2,  0.12);
+  }
+
+  function drawRaider(rx, ry) {
+    const cx2 = rx * CELL + CELL / 2;
+    const cy2 = ry * CELL + CELL / 2;
+
+    // محاسبه جهت به سمت بازیکن برای چرخش ترسیم
+    const dx = player.x - rx;
+    const dy = player.y - ry;
+    let angle = 0;
+    if (Math.abs(dx) > Math.abs(dy)) angle = dx > 0 ? Math.PI / 2 : -Math.PI / 2;
+    else                              angle = dy > 0 ? Math.PI     :  0;
+
+    const pulse  = 0.6 + Math.sin(frameCount * 0.22) * 0.4;
+    const blink  = Math.floor(frameCount / 5) % 2 === 0;
+    const s      = CELL * 0.32; // باریک‌تر از تانک معمولی
+
+    ctx.save();
+    ctx.translate(cx2, cy2);
+    ctx.rotate(angle);
+
+    ctx.shadowColor = C.raiderGlow;
+    ctx.shadowBlur  = 14 * pulse;
+
+    // بدنه باریک و کشیده
+    ctx.fillStyle = C.raiderDark;
+    ctx.fillRect(-s * 0.6, -s * 1.2, s * 1.2, s * 2.4);
+
+    // نوار نئون طولی
+    ctx.fillStyle = C.raider;
+    ctx.fillRect(-s * 0.12, -s * 1.15, s * 0.24, s * 2.3);
+
+    // تراک‌های نازک
+    ctx.fillStyle = C.raider;
+    ctx.globalAlpha = 0.7;
+    ctx.fillRect(-s * 0.7, -s * 1.1, s * 0.14, s * 2.2);
+    ctx.fillRect( s * 0.56, -s * 1.1, s * 0.14, s * 2.2);
+    ctx.globalAlpha = 1;
+
+    // برج گرد
+    ctx.fillStyle = C.raider;
+    ctx.beginPath();
+    ctx.arc(0, 0, s * 0.38, 0, Math.PI * 2);
+    ctx.fill();
+
+    // لوله بلند و نازک
+    ctx.fillStyle = C.raider;
+    ctx.fillRect(-s * 0.07, -s * 0.35, s * 0.14, s * 1.0);
+
+    // چراغ چشمک‌زن روی برج
+    if (blink) {
+      ctx.shadowColor = C.raiderGlow;
+      ctx.shadowBlur  = 12;
+      ctx.fillStyle   = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 0.12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // خطوط سرعت در پشت
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = `rgba(0,255,136,${0.15 + pulse * 0.2})`;
+    ctx.lineWidth   = 1;
+    for (let i = 0; i < 3; i++) {
+      const lx = (i - 1) * s * 0.35;
+      ctx.beginPath();
+      ctx.moveTo(lx, s * 1.1);
+      ctx.lineTo(lx, s * 1.1 + s * (0.6 + i * 0.2));
+      ctx.stroke();
+    }
+
+    ctx.restore();
+
+    // برچسب RAIDER
+    ctx.save();
+    ctx.font = 'bold 6px "Share Tech Mono", monospace';
+    ctx.fillStyle = `rgba(0,255,136,${0.7 + pulse * 0.3})`;
+    ctx.textAlign = 'center';
+    ctx.shadowColor = C.raiderGlow;
+    ctx.shadowBlur  = 6;
+    ctx.fillText('RAIDER', cx2, ry * CELL - 5);
+    ctx.restore();
+  }
+
+  /* ── Ally tank ── */
+  function drawAlly(ax, ay) {
+    const cx2 = ax * CELL + CELL/2;
+    const cy2 = ay * CELL + CELL/2;
+    const pulse = 0.7 + Math.sin(frameCount * 0.14) * 0.3;
+
+    // پیدا کردن نزدیک‌ترین دشمن برای جهت برج
+    let targetX = player.x, targetY = player.y;
+    let minDist = 999;
+    enemies.forEach(e => {
+      const d = Math.abs(e.x - ax) + Math.abs(e.y - ay);
+      if (d < minDist) { minDist = d; targetX = e.x; targetY = e.y; }
+    });
+    if (boss)   { const d = Math.abs(boss.x - ax) + Math.abs(boss.y - ay); if (d < minDist) { targetX = boss.x; targetY = boss.y; } }
+    if (raider) { const d = Math.abs(raider.x - ax) + Math.abs(raider.y - ay); if (d < minDist) { targetX = raider.x; targetY = raider.y; } }
+
+    const dx = targetX - ax, dy = targetY - ay;
+    let bodyAngle = 0;
+    if (Math.abs(dx) > Math.abs(dy)) bodyAngle = dx > 0 ? Math.PI/2 : -Math.PI/2;
+    else                              bodyAngle = dy > 0 ? Math.PI   : 0;
+
+    ctx.save();
+    ctx.translate(cx2, cy2);
+    ctx.rotate(bodyAngle);
+
+    ctx.shadowColor = C.allyGlow;
+    ctx.shadowBlur  = 12 * pulse;
+
+    const s = CELL * 0.38;
+    // بدنه آبی
+    ctx.fillStyle = C.ally;
+    ctx.fillRect(-s, -s * 0.7, s * 2, s * 1.4);
+    ctx.fillRect(-s - 3, -s * 0.85, 3, s * 1.7);
+    ctx.fillRect( s,     -s * 0.85, 3, s * 1.7);
+
+    // برج
+    const tb = s * 0.6;
+    ctx.fillRect(-tb/2, -tb/2, tb, tb);
+
+    // لوله (همیشه روبروی بدنه — AI هنگام شلیک جهت رو تنظیم می‌کنه)
+    ctx.fillRect(-1.5, -s * 0.3 - s * 1.1, 3, s * 1.1);
+
+    // علامت + (دوست)
+    ctx.shadowBlur = 0;
+    ctx.fillStyle  = '#0a0a08';
+    ctx.fillRect(-3, -1.5, 6, 3);
+    ctx.fillRect(-1.5, -3, 3, 6);
+
+    ctx.restore();
+
+    // هاله دوستانه
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx2, cy2, CELL * 0.6, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(68,204,255,${0.15 + pulse * 0.15})`;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+
+    // برچسب
+    ctx.save();
+    ctx.font = 'bold 6px "Share Tech Mono", monospace';
+    ctx.fillStyle = `rgba(68,204,255,${0.7 + pulse * 0.3})`;
+    ctx.textAlign = 'center';
+    ctx.shadowColor = C.allyGlow; ctx.shadowBlur = 5;
+    ctx.fillText('ALLY', cx2, ay * CELL - 5);
+    ctx.restore();
+  }
+
+  function drawAllyBullets() {
+    allyBullets.forEach(b => {
+      const bx = b.x * CELL + CELL/2;
+      const by = b.y * CELL + CELL/2;
+      ctx.save();
+      ctx.shadowColor = C.allyGlow;
+      ctx.shadowBlur  = 8;
+      ctx.fillStyle   = C.ally;
+      ctx.beginPath();
+      ctx.arc(bx, by, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+
+  /* ── Plane drawing ── */
+  function drawPlane(px, py) {
+    ctx.save();
+    ctx.translate(px, py);
+    // flying from bottom-left to top-right
+    ctx.rotate(-Math.PI / 4);
+
+    ctx.shadowColor = C.planeGlow;
+    ctx.shadowBlur  = 14;
+    ctx.fillStyle   = C.plane;
+
+    // fuselage
+    ctx.fillRect(-18, -4, 36, 8);
+    // cockpit
+    ctx.fillRect(-6, -7, 12, 4);
+    // wings
+    ctx.beginPath();
+    ctx.moveTo(-4, 0);
+    ctx.lineTo(-16, 14);
+    ctx.lineTo(8, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-4, 0);
+    ctx.lineTo(-16, -14);
+    ctx.lineTo(8, -6);
+    ctx.closePath();
+    ctx.fill();
+    // tail fin
+    ctx.beginPath();
+    ctx.moveTo(12, 0);
+    ctx.lineTo(20, -8);
+    ctx.lineTo(20, 4);
+    ctx.closePath();
+    ctx.fill();
+    // engine trail
+    ctx.shadowBlur = 0;
+    const trailAlpha = 0.4 + Math.sin(frameCount * 0.3) * 0.2;
+    ctx.strokeStyle = `rgba(168,216,255,${trailAlpha})`;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 5]);
+    ctx.beginPath();
+    ctx.moveTo(18, 0);
+    ctx.lineTo(40, 0);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.restore();
+  }
+
+  function drawBomb(bx, by) {
+    ctx.save();
+    ctx.shadowColor = C.bombGlow;
+    ctx.shadowBlur  = 10;
+    ctx.fillStyle   = C.bomb;
+    // body
+    ctx.beginPath();
+    ctx.ellipse(bx, by, 4, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // fins
+    ctx.fillStyle = '#ffaa00';
+    ctx.beginPath();
+    ctx.moveTo(bx - 4, by + 4);
+    ctx.lineTo(bx - 7, by + 10);
+    ctx.lineTo(bx, by + 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(bx + 4, by + 4);
+    ctx.lineTo(bx + 7, by + 10);
+    ctx.lineTo(bx, by + 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.restore();
+  }
+
+  /* ── draw ── */
+  function draw() {
+    ctx.fillStyle = C.bg;
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+    // grid dots
+    ctx.fillStyle = C.gridLine;
+    for (let x = 0; x < COLS; x++)
+      for (let y = 0; y < ROWS; y++)
+        ctx.fillRect(x * CELL + CELL/2 - 0.5, y * CELL + CELL/2 - 0.5, 1, 1);
+
+    // walls
+    drawWalls();
+
+    // mines
+    drawMines();
+
+    // explosions
+    explosions.forEach(e => {
+      const progress = e.frame / e.maxFrame;
+      const radius   = CELL * 0.8 * progress;
+      const alpha    = 1 - progress;
+      const rings    = 3;
+      for (let r = 0; r < rings; r++) {
+        const rr = radius * (r + 1) / rings;
+        ctx.beginPath();
+        ctx.arc(e.x * CELL + CELL/2, e.y * CELL + CELL/2, rr, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(232,228,216,${alpha * (1 - r / rings)})`;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+      // center flash
+      if (progress < 0.3) {
+        ctx.fillStyle = `rgba(232,228,216,${(0.3 - progress) / 0.3})`;
+        ctx.fillRect(e.x * CELL + 4, e.y * CELL + 4, CELL - 8, CELL - 8);
+      }
+    });
+
+    // enemy bullets
+    enemyBullets.forEach(b => {
+      const bx = b.x * CELL + CELL/2;
+      const by = b.y * CELL + CELL/2;
+      ctx.shadowColor = C.enemyBulletGlow;
+      ctx.shadowBlur  = 6;
+      ctx.fillStyle   = C.enemyBullet;
+      ctx.fillRect(bx - 2, by - 2, 4, 4);
+      ctx.shadowBlur  = 0;
+    });
+
+    // player bullets
+    bullets.forEach(b => {
+      const bx = b.x * CELL + CELL/2;
+      const by = b.y * CELL + CELL/2;
+      ctx.shadowColor = C.bulletGlow;
+      ctx.shadowBlur  = 8;
+      ctx.fillStyle   = C.bullet;
+      ctx.fillRect(bx - 2, by - 2, 4, 4);
+      ctx.shadowBlur  = 0;
+    });
+
+    // enemies
+    enemies.forEach(e => {
+      const pulse = 0.7 + Math.sin(frameCount * 0.1 + e.x) * 0.3;
+
+      // shield ring
+      if (e.shieldTimer > 0) {
+        const r2 = CELL * 0.72;
+        const sp = 0.6 + Math.sin(frameCount * 0.15 + e.x) * 0.4;
+        ctx.save();
+        ctx.shadowColor = 'rgba(68,170,255,0.7)';
+        ctx.shadowBlur  = 10;
+        ctx.beginPath();
+        ctx.arc(e.x * CELL + CELL/2, e.y * CELL + CELL/2, r2, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(68,170,255,0.15)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(e.x * CELL + CELL/2, e.y * CELL + CELL/2, r2, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(68,170,255,${sp})`;
+        ctx.lineWidth   = 1.5;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.restore();
+      }
+
+      // color: level 2 enemies glow gold
+      let col, glowCol;
+      if (e.level === 2) {
+        const gp = 0.75 + Math.sin(frameCount * 0.12 + e.x) * 0.25;
+        const rv = Math.round(210 * gp), gv = Math.round(175 * gp), bv2 = Math.round(40 * gp);
+        col = `rgb(${rv},${gv},${bv2})`;
+        glowCol = 'rgba(220,180,40,0.45)';
+      } else {
+        const r = Math.round(168 * pulse), g = Math.round(164 * pulse), bv = Math.round(154 * pulse);
+        col = `rgb(${r},${g},${bv})`;
+        glowCol = null;
+      }
+
+      drawTank(
+        e.x * CELL + CELL/2, e.y * CELL + CELL/2,
+        DIR[e.dir].angle,
+        col, glowCol,
+        false, 1
+      );
+      if (freezeTimer > 0) drawFreezeIce(e.x * CELL + CELL/2, e.y * CELL + CELL/2, CELL * 0.62);
+    });
+
+    // boss
+    if (boss) {
+      // warning pulse on ground
+      const wAlpha = 0.08 + Math.sin(frameCount * 0.12) * 0.06;
+      ctx.fillStyle = `rgba(204,51,51,${wAlpha})`;
+      ctx.fillRect((boss.x - 1) * CELL, (boss.y - 1) * CELL, CELL * 3, CELL * 3);
+
+      drawBoss(boss.x, boss.y, DIR[boss.dir].angle, boss.hp / boss.maxHp);
+      if (freezeTimer > 0) drawFreezeIce(boss.x * CELL + CELL/2, boss.y * CELL + CELL/2, CELL * 1.3);
+    }
+
+    // airdrops
+    airdrops.forEach(a => {
+      drawAirdrop(a.x, a.y, a.pulse);
+    });
+
+    // stars
+    stars.forEach(s => {
+      drawStar(s.x, s.y, s.pulse);
+    });
+
+    // laser beams
+    laserBeams.forEach(lb => {
+      const progress = lb.frame / lb.maxFrame;
+      const alpha    = 1 - progress;
+      const sideFactor = lb.side ? 0.6 : 1;
+      const coreW    = 3 * (1 - progress * 0.5) * sideFactor;
+      const glowW    = 10 * (1 - progress * 0.7) * sideFactor;
+
+      ctx.save();
+      ctx.lineCap = 'round';
+
+      // outer glow
+      ctx.beginPath();
+      ctx.moveTo(lb.x1, lb.y1);
+      ctx.lineTo(lb.x2, lb.y2);
+      ctx.strokeStyle = lb.side
+        ? `rgba(255,48,48,${alpha * 0.3})`
+        : `rgba(255,215,0,${alpha * 0.35})`;
+      ctx.lineWidth   = glowW;
+      ctx.stroke();
+
+      // mid glow
+      ctx.beginPath();
+      ctx.moveTo(lb.x1, lb.y1);
+      ctx.lineTo(lb.x2, lb.y2);
+      ctx.strokeStyle = lb.side
+        ? `rgba(255,48,48,${alpha * 0.65})`
+        : `rgba(255,215,0,${alpha * 0.7})`;
+      ctx.lineWidth   = coreW + 2;
+      ctx.stroke();
+
+      // bright core
+      ctx.beginPath();
+      ctx.moveTo(lb.x1, lb.y1);
+      ctx.lineTo(lb.x2, lb.y2);
+      ctx.strokeStyle = lb.side
+        ? `rgba(255,160,160,${alpha})`
+        : `rgba(255,248,220,${alpha})`;
+      ctx.lineWidth   = coreW;
+      ctx.shadowColor = lb.side ? C.playerLvl3Glow : C.laserGlow;
+      ctx.shadowBlur  = 12;
+      ctx.stroke();
+
+      ctx.restore();
+    });
+
+    // player shield (draw before player so it appears behind)
+    if (player.shieldTimer > 0 && state !== 'over') {
+      drawShield(player.x, player.y);
+    }
+
+    const showPlayer = player.invincible === 0 || (Math.floor(frameCount / 3) % 2 === 0);
+    if (showPlayer && state !== 'over') {
+      const isLvl2 = playerLevel === 2;
+      const isLvl3 = playerLevel === 3;
+      const isLvl4 = playerLevel === 4;
+      drawTank(
+        player.x * CELL + CELL/2, player.y * CELL + CELL/2,
+        DIR[player.dir].angle,
+        isLvl4 ? C.playerLvl4 : isLvl3 ? C.playerLvl3 : isLvl2 ? C.playerLvl2 : C.player,
+        isLvl4 ? C.playerLvl4Glow : isLvl3 ? C.playerLvl3Glow : isLvl2 ? C.playerLvl2Glow : C.playerGlow,
+        true,
+        playerLevel
+      );
+    }
+
+    // level HUD badge
+    if (playerLevel >= 2 && state !== 'over') {
+      ctx.save();
+      ctx.font = 'bold 8px "Share Tech Mono", monospace';
+      ctx.fillStyle = playerLevel === 4 ? C.playerLvl4 : playerLevel === 3 ? C.playerLvl3 : C.star;
+      ctx.textAlign = 'center';
+      ctx.shadowColor = playerLevel === 4 ? C.playerLvl4Glow : playerLevel === 3 ? C.playerLvl3Glow : C.starGlow;
+      ctx.shadowBlur = 6;
+      ctx.fillText(
+        playerLevel === 4 ? '⬡ LVL 4' : playerLevel === 3 ? '◆ LVL 3' : '★ LVL 2',
+        player.x * CELL + CELL/2, player.y * CELL - 14
+      );
+      ctx.restore();
+    }
+
+    // shield timer HUD
+    if (player.shieldTimer > 0 && state !== 'over') {
+      const secsLeft = Math.ceil(player.shieldTimer / 20);
+      ctx.save();
+      ctx.font = '9px "Share Tech Mono", monospace';
+      ctx.fillStyle = 'rgba(68,170,255,0.9)';
+      ctx.textAlign = 'center';
+      ctx.fillText('SHIELD ' + secsLeft + 's', player.x * CELL + CELL/2, player.y * CELL - 12);
+      ctx.restore();
+    }
+
+    // death animation
+    if (state === 'over' && deathAnim > 0) {
+      const alpha = Math.max(0, 1 - deathAnim / 30);
+      ctx.fillStyle = `rgba(10,10,8,${1 - alpha})`;
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    }
+
+    // ally tank
+    if (ally) drawAlly(ally.x, ally.y);
+    drawAllyBullets();
+
+    // raider
+    if (raider) drawRaider(raider.x, raider.y);
+    if (raider && freezeTimer > 0) drawFreezeIce(raider.x * CELL + CELL/2, raider.y * CELL + CELL/2, CELL * 0.7);
+
+    // player-placed turrets + homing missiles
+    turrets.forEach(drawTurret);
+    drawHomingMissiles();
+
+    // placement targeting cursor
+    if (placingTurret) {
+      ctx.save();
+      const blink = Math.floor(frameCount / 6) % 2 === 0;
+      ctx.strokeStyle = blink ? '#ffd23d' : 'rgba(255,210,61,0.4)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.strokeRect(1, 1, CANVAS_W - 2, CANVAS_H - 2);
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    // airstrike plane + bomb + blast
+    if (airstrikeActive && plane) {
+      // mega blast
+      if (plane.blastFrame > 0 && plane.blastFrame < plane.blastMaxFrame) {
+        const bp = plane.blastFrame / plane.blastMaxFrame;
+        const maxR = CANVAS_W * 0.75;
+        const br   = maxR * Math.pow(bp, 0.5);
+        const ba   = bp < 0.3 ? 1 : 1 - (bp - 0.3) / 0.7;
+        // shockwave rings
+        for (let r = 0; r < 4; r++) {
+          ctx.beginPath();
+          ctx.arc(CANVAS_W / 2, CANVAS_H / 2, br * (r + 1) / 4, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(255,220,100,${ba * (1 - r * 0.2)})`;
+          ctx.lineWidth   = 4 - r;
+          ctx.stroke();
+        }
+        // bright flash fill
+        if (bp < 0.25) {
+          ctx.fillStyle = `rgba(255,255,220,${(0.25 - bp) / 0.25 * 0.85})`;
+          ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+        }
+      }
+
+      // bomb in flight
+      if (plane.bombFalling && !plane.blastFrame) {
+        drawBomb(plane.bombX, plane.bombY);
+      }
+
+      // plane itself (only while still crossing)
+      if (!plane.done) {
+        drawPlane(plane.x, plane.y);
+      }
+    }
+
+    // ELITE MODE banner
+    if (score >= ELITE_THRESHOLD) {
+      const bannerAlpha = 0.55 + Math.sin(frameCount * 0.08) * 0.15;
+      ctx.save();
+      ctx.font = 'bold 7px "Share Tech Mono", monospace';
+      ctx.fillStyle = `rgba(255,80,0,${bannerAlpha})`;
+      ctx.textAlign = 'right';
+      ctx.shadowColor = 'rgba(255,80,0,0.6)';
+      ctx.shadowBlur  = 6;
+      ctx.fillText('[ ELITE MODE ]', CANVAS_W - 6, 14);
+      ctx.restore();
+    }
+
+    drawComboPopups();
+
+    // flash on kill
+    if (flashFrames > 0) {
+      ctx.fillStyle = `rgba(232,228,216,${(flashFrames / 8) * 0.12})`;
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+      flashFrames--;
+    }
+  }
+
+  /* ── step ── */
+  function step() {
+    frameCount++;
+
+    // ── Freeze countdown ──
+    if (freezeTimer > 0) {
+      freezeTimer--;
+      if (freezeTimer <= 0) {
+        document.getElementById('freeze-overlay').classList.remove('active');
+        updateFreezeUI();
+      }
+    }
+
+    // ── Airstrike plane logic ──
+    if (airstrikeActive && plane) {
+      if (!plane.done) {
+        // fly diagonally from bottom-left to top-right
+        plane.x += plane.speed;
+        plane.y -= plane.speed;
+
+        // drop bomb when plane reaches center-ish horizontally
+        if (!plane.bombDropped && plane.x >= CANVAS_W * 0.45) {
+          plane.bombDropped = true;
+          plane.bombFalling = true;
+          plane.bombX = plane.x;
+          plane.bombY = plane.y;
+        }
+
+        // plane exits top-right
+        if (plane.x > CANVAS_W + 60) {
+          plane.done = true;
+        }
+      }
+
+      // bomb falls
+      if (plane.bombFalling) {
+        plane.bombY += 6;
+        // hit center
+        if (plane.bombY >= CANVAS_H / 2) {
+          plane.bombFalling = false;
+          plane.blastFrame  = 1;
+          plane.blastMaxFrame = 55;
+          SFX.playAirstrikeBomb();
+
+          // destroy ALL enemies and boss
+          enemies.forEach(e => {
+            explosions.push({ x: e.x, y: e.y, frame: 0, maxFrame: 20 });
+            score++;
+            killsSinceBoss++;
+            airstrikeKills++;
+          });
+          enemies = [];
+          if (raider) {
+            explosions.push({ x: raider.x, y: raider.y, frame: 0, maxFrame: 24 });
+            score += 2;
+            raider = null;
+            raiderSpawnTimer = 400 + Math.floor(Math.random() * 200);
+          }
+          if (boss) {
+            explosions.push({ x: boss.x, y: boss.y, frame: 0, maxFrame: 32 });
+            bossKills++;
+            score += 5;
+            boss = null;
+          }
+          if (score > best) { best = score; localStorage.setItem('tank_best', best); }
+          flashFrames = 30;
+          updateUI();
+          spawnInterval = Math.max(40, 120 - Math.floor(score / 3) * 10);
+        }
+      }
+
+      // advance blast
+      if (plane.blastFrame > 0) {
+        plane.blastFrame++;
+        if (plane.blastFrame >= plane.blastMaxFrame) {
+          // airstrike fully done
+          airstrikeActive = false;
+          plane = null;
+          updateAirstrikeUI();
+        }
+      }
+    }
+
+    // move player bullets
+    bullets = bullets.filter(b => {
+      b.x += DIR[b.dir].x;
+      b.y += DIR[b.dir].y;
+      if (b.x < 0 || b.x >= COLS || b.y < 0 || b.y >= ROWS) return false;
+      if (isWall(b.x, b.y)) {
+        explosions.push({ x: b.x, y: b.y, frame: 0, maxFrame: 8 });
+        return false;
+      }
+
+      // hit raider?
+      if (raider && b.x === raider.x && b.y === raider.y) {
+        raider.hp--;
+        if (raider.hp <= 0) {
+          explosions.push({ x: b.x, y: b.y, frame: 0, maxFrame: 24 });
+          SFX.playExplosion();
+          score += 2;
+          if (!ally) { allyKillProgress = Math.min(5, allyKillProgress + 2); updateAllyUI(); }
+          if (!airstrikeActive) {
+            airstrikeKills += 2;
+            if (airstrikeKills >= AIRSTRIKE_KILLS_NEEDED && !airstrikeReady) airstrikeReady = true;
+            updateAirstrikeUI();
+          }
+          if (score > best) { best = score; localStorage.setItem('tank_best', best); }
+          flashFrames = 12; updateUI();
+          raider = null;
+          raiderSpawnTimer = 350 + Math.floor(Math.random() * 200);
+          updateAllyUI();
+        } else {
+          explosions.push({ x: b.x, y: b.y, frame: 0, maxFrame: 10 });
+          SFX.playHit();
+        }
+        return false;
+      }
+
+      // hit enemy?
+      const hi = enemies.findIndex(e => e.x === b.x && e.y === b.y);
+      if (hi !== -1) {
+        const enemy = enemies[hi];
+        // shield absorbs bullet
+        if (enemy.shieldTimer > 0) {
+          enemy.shieldTimer = 0; // shield broken
+          explosions.push({ x: b.x, y: b.y, frame: 0, maxFrame: 12 });
+          SFX.playShieldBlock();
+          return false;
+        }
+        enemy.hp--;
+        // level 2 enemy needs 2 hits — restore hp to 1 after first hit downgrade
+        if (enemy.hp <= 0 && enemy.level === 2) {
+          enemy.level = 1;
+          enemy.hp    = 1;
+          explosions.push({ x: b.x, y: b.y, frame: 0, maxFrame: 8 });
+          SFX.playExplosion();
+          return false;
+        }
+        if (enemy.hp <= 0) {
+          explosions.push({ x: b.x, y: b.y, frame: 0, maxFrame: 18 });
+          SFX.playExplosion();
+          enemies.splice(hi, 1);
+          const mult = registerKill(b.x, b.y);
+          score += mult;
+          killsSinceBoss++;
+          if (!airstrikeActive) {
+            airstrikeKills++;
+            if (airstrikeKills >= AIRSTRIKE_KILLS_NEEDED && !airstrikeReady) {
+              airstrikeReady = true;
+            }
+            updateAirstrikeUI();
+          }
+          if (score > best) { best = score; localStorage.setItem('tank_best', best); }
+          flashFrames = 8;
+          updateUI();
+          spawnInterval = Math.max(40, 120 - Math.floor(score / 3) * 10);
+        } else {
+          explosions.push({ x: b.x, y: b.y, frame: 0, maxFrame: 8 });
+        }
+        return false;
+      }
+
+      // hit boss?
+      if (boss && b.x === boss.x && b.y === boss.y) {
+        // سپر باس نخبه
+        if (boss.shieldActive > 0) {
+          explosions.push({ x: b.x, y: b.y, frame: 0, maxFrame: 10 });
+          SFX.playShieldBlock();
+          return false;
+        }
+        boss.hp--;
+        explosions.push({ x: b.x, y: b.y, frame: 0, maxFrame: boss.hp <= 0 ? 28 : 10 });
+        if (boss.hp <= 0) {
+          bossKills++;
+          killsSinceBoss = 0;
+          score += 5;
+          if (score > best) { best = score; localStorage.setItem('tank_best', best); }
+          flashFrames = 16;
+          updateUI();
+          boss = null;
+          statBossKilled++;
+          SFX.playBossExplosion();
+        } else {
+          SFX.playExplosion();
+        }
+        return false;
+      }
+      return true;
+    });
+
+    // move enemy bullets
+    enemyBullets = enemyBullets.filter(b => {
+      b.x += DIR[b.dir].x;
+      b.y += DIR[b.dir].y;
+      if (b.x < 0 || b.x >= COLS || b.y < 0 || b.y >= ROWS) return false;
+      if (isWall(b.x, b.y)) return false; // دیوار تیر رو بلاک می‌کنه
+
+      // hit player?
+      if (b.x === player.x && b.y === player.y && player.invincible === 0) {
+        if (player.shieldTimer > 0) {
+          explosions.push({ x: b.x, y: b.y, frame: 0, maxFrame: 12 });
+          SFX.playShieldBlock();
+          return false;
+        }
+        explosions.push({ x: b.x, y: b.y, frame: 0, maxFrame: 20 });
+        hitPlayer();
+        return false;
+      }
+
+      // hit ally?
+      if (ally && b.x === ally.x && b.y === ally.y) {
+        ally.hp--;
+        explosions.push({ x: b.x, y: b.y, frame: 0, maxFrame: 14 });
+        SFX.playHit();
+        if (ally.hp <= 0) {
+          SFX.playExplosion();
+          ally = null;
+          allyBullets = [];
+        }
+        return false;
+      }
+
+      // hit turret? — یک ضربه کافیه برای منهدم کردنش
+      const ti = turrets.findIndex(t => t.x === b.x && t.y === b.y);
+      if (ti !== -1) {
+        explosions.push({ x: b.x, y: b.y, frame: 0, maxFrame: 20 });
+        SFX.playExplosion();
+        turrets.splice(ti, 1);
+        return false;
+      }
+
+      return true;
+    });
+
+    // move / shoot enemies
+    enemies.forEach(e => {
+      if (freezeTimer > 0) return; // منجمد — نه حرکت، نه شلیک
+      e.moveTimer++;
+      e.shootTimer++;
+
+      const elite = score >= ELITE_THRESHOLD;
+
+      const moveSpeed = elite
+        ? Math.max(8,  20 - Math.floor((score - ELITE_THRESHOLD) / 10) * 1)
+        : Math.max(15, 35 - Math.floor(score / 5) * 3);
+
+      if (e.moveTimer >= moveSpeed) {
+        e.moveTimer = 0;
+        const dx = player.x - e.x;
+        const dy = player.y - e.y;
+
+        if (elite) {
+          // باهوش‌تر: اگه در خط دید بازیکنه حمله کنه، وگرنه flanking
+          const aligned = Math.abs(dx) < 2 || Math.abs(dy) < 2;
+          if (aligned || Math.random() < 0.7) {
+            // مستقیم به سمت بازیکن
+            if (Math.abs(dx) > Math.abs(dy)) {
+              e.dir = dx > 0 ? 'RIGHT' : 'LEFT';
+            } else {
+              e.dir = dy > 0 ? 'DOWN' : 'UP';
+            }
+          } else {
+            // flanking: حرکت عمود برای محاصره
+            if (Math.abs(dx) <= Math.abs(dy)) {
+              e.dir = dx > 0 ? 'RIGHT' : 'LEFT';
+            } else {
+              e.dir = dy > 0 ? 'DOWN' : 'UP';
+            }
+          }
+        } else {
+          if (Math.abs(dx) > Math.abs(dy)) {
+            e.dir = dx > 0 ? 'RIGHT' : 'LEFT';
+          } else {
+            e.dir = dy > 0 ? 'DOWN' : 'UP';
+          }
+        }
+
+        const nx = e.x + DIR[e.dir].x;
+        const ny = e.y + DIR[e.dir].y;
+        const blocked = enemies.some(o => o !== e && o.x === nx && o.y === ny) || isWall(nx, ny);
+        if (nx >= 0 && nx < COLS && ny >= 0 && ny < ROWS && !blocked) {
+          e.x = nx; e.y = ny;
+        } else if (isWall(nx, ny)) {
+          // دور زدن دیوار — تلاش برای مسیر جانبی
+          const alt = Math.abs(DIR[e.dir].x) > 0 ? ['UP','DOWN'] : ['LEFT','RIGHT'];
+          const chosen = alt[Math.floor(Math.random() * 2)];
+          const ax = e.x + DIR[chosen].x, ay = e.y + DIR[chosen].y;
+          if (ax >= 0 && ax < COLS && ay >= 0 && ay < ROWS && !isWall(ax, ay)) {
+            e.dir = chosen; e.x = ax; e.y = ay;
+          }
+        }
+
+        if (e.x === player.x && e.y === player.y && player.invincible === 0) {
+          if (player.shieldTimer > 0) {
+            explosions.push({ x: e.x, y: e.y, frame: 0, maxFrame: 12 });
+          } else {
+            explosions.push({ x: e.x, y: e.y, frame: 0, maxFrame: 20 });
+            hitPlayer();
+          }
+        }
+        // ram ally?
+        if (ally && e.x === ally.x && e.y === ally.y) {
+          ally.hp--;
+          explosions.push({ x: e.x, y: e.y, frame: 0, maxFrame: 16 });
+          SFX.playHit();
+          if (ally.hp <= 0) { SFX.playExplosion(); ally = null; allyBullets = []; }
+        }
+      }
+
+      const baseShoot  = Math.max(50, enemyShootInterval - Math.floor(score / 4) * 8);
+      const shootSpeed = elite
+        ? Math.max(28, baseShoot * 0.5)   // فاز نخبه: تقریباً دو برابر سریع‌تر
+        : baseShoot;
+      const lvl2Factor = e.level === 2 ? 0.65 : 1;
+      if (e.shootTimer >= Math.floor(shootSpeed * lvl2Factor)) {
+        e.shootTimer = 0;
+        const dx = player.x - e.x;
+        const dy = player.y - e.y;
+        // فاز نخبه: از فاصله بیشتر و دقت بالاتر شلیک می‌کنه
+        const range = elite ? (e.level === 2 ? 5 : 4) : (e.level === 2 ? 3 : 2);
+        let shootDir = null;
+        if (Math.abs(dx) < range) shootDir = dy > 0 ? 'DOWN' : 'UP';
+        else if (Math.abs(dy) < range) shootDir = dx > 0 ? 'RIGHT' : 'LEFT';
+        if (shootDir) {
+          enemyBullets.push({ x: e.x, y: e.y, dir: shootDir });
+          // فاز نخبه لول ۲: دوتیر همزمان
+          if (elite && e.level === 2) {
+            enemyBullets.push({ x: e.x, y: e.y, dir: shootDir });
+          }
+        }
+      }
+    });
+
+    // boss AI
+    if (boss && freezeTimer <= 0) {
+      boss.moveTimer++;
+      boss.shootTimer++;
+
+      const eliteBoss = score >= ELITE_THRESHOLD;
+
+      // فازبندی باس
+      if (eliteBoss) {
+        // باس نخبه: ۳ فاز
+        if      (boss.hp > boss.maxHp * 0.66) boss.phase = 1;
+        else if (boss.hp > boss.maxHp * 0.33) boss.phase = 2;
+        else                                   boss.phase = 3;
+      } else {
+        boss.phase = boss.hp <= boss.maxHp / 2 ? 2 : 1;
+      }
+
+      // سپر باس نخبه — در فاز ۱ هر ۱۲۰ فریم یه‌بار فعال می‌شه
+      if (eliteBoss) {
+        if (!boss.shieldCooldown) boss.shieldCooldown = 0;
+        if (!boss.shieldActive)  boss.shieldActive   = 0;
+        boss.shieldCooldown--;
+        if (boss.shieldCooldown <= 0 && !boss.shieldActive && boss.phase === 1) {
+          boss.shieldActive   = 60; // ۳ ثانیه
+          boss.shieldCooldown = 180;
+        }
+        if (boss.shieldActive > 0) boss.shieldActive--;
+      }
+
+      const moveSpeed = eliteBoss
+        ? (boss.phase === 3 ? 10 : boss.phase === 2 ? 16 : 24)
+        : (boss.phase === 2 ? 18 : 28);
+
+      if (boss.moveTimer >= moveSpeed) {
+        boss.moveTimer = 0;
+        const dx = player.x - boss.x;
+        const dy = player.y - boss.y;
+
+        if (eliteBoss && boss.phase === 3) {
+          // فاز ۳: حرکت زیگزاگ برای فرار از تیر
+          boss._zigzag = (boss._zigzag || 0) + 1;
+          if (boss._zigzag % 3 === 0) {
+            // هر ۳ قدم یه قدم عمود
+            if (Math.abs(dx) > Math.abs(dy)) {
+              boss.dir = dy > 0 ? 'DOWN' : 'UP';
+            } else {
+              boss.dir = dx > 0 ? 'RIGHT' : 'LEFT';
+            }
+          } else {
+            if (Math.abs(dx) > Math.abs(dy)) {
+              boss.dir = dx > 0 ? 'RIGHT' : 'LEFT';
+            } else {
+              boss.dir = dy > 0 ? 'DOWN' : 'UP';
+            }
+          }
+        } else {
+          if (Math.abs(dx) > Math.abs(dy)) {
+            boss.dir = dx > 0 ? 'RIGHT' : 'LEFT';
+          } else {
+            boss.dir = dy > 0 ? 'DOWN' : 'UP';
+          }
+        }
+
+        const nx = boss.x + DIR[boss.dir].x;
+        const ny = boss.y + DIR[boss.dir].y;
+        if (nx >= 1 && nx < COLS-1 && ny >= 1 && ny < ROWS-1) {
+          boss.x = nx; boss.y = ny;
+        }
+        if (boss.x === player.x && boss.y === player.y && player.invincible === 0) {
+          if (player.shieldTimer > 0) {
+            explosions.push({ x: boss.x, y: boss.y, frame: 0, maxFrame: 14 });
+          } else {
+            explosions.push({ x: boss.x, y: boss.y, frame: 0, maxFrame: 20 });
+            hitPlayer();
+          }
+        }
+        if (ally && boss.x === ally.x && boss.y === ally.y) {
+          ally.hp -= 2;
+          explosions.push({ x: boss.x, y: boss.y, frame: 0, maxFrame: 20 });
+          SFX.playHit();
+          if (ally.hp <= 0) { SFX.playExplosion(); ally = null; allyBullets = []; }
+        }
+      }
+
+      // الگوی شلیک باس
+      let shootSpeed, shootPattern;
+      if (eliteBoss) {
+        shootSpeed   = boss.phase === 3 ? 22 : boss.phase === 2 ? 32 : 45;
+        shootPattern = boss.phase;
+      } else {
+        shootSpeed   = boss.phase === 2 ? 35 : 55;
+        shootPattern = boss.phase === 2 ? 'spread' : 'single';
+      }
+
+      if (boss.shootTimer >= shootSpeed) {
+        boss.shootTimer = 0;
+        const allDirs = ['UP','DOWN','LEFT','RIGHT'];
+
+        if (eliteBoss) {
+          if (boss.phase === 1) {
+            // فاز ۱ نخبه: فقط جهت رو به روی بازیکن
+            enemyBullets.push({ x: boss.x, y: boss.y, dir: boss.dir });
+          } else if (boss.phase === 2) {
+            // فاز ۲ نخبه: دیامند — ۴ جهت اصلی
+            allDirs.forEach(sd => {
+              enemyBullets.push({ x: boss.x, y: boss.y, dir: sd });
+            });
+          } else {
+            // فاز ۳ نخبه: ۴ جهت + ۲ ریپیت تأخیردار (تگرگ تیر)
+            allDirs.forEach(sd => {
+              enemyBullets.push({ x: boss.x, y: boss.y, dir: sd });
+            });
+            setTimeout(() => {
+              if (boss) allDirs.forEach(sd => {
+                enemyBullets.push({ x: boss.x, y: boss.y, dir: sd });
+              });
+            }, 200);
+            setTimeout(() => {
+              if (boss) allDirs.forEach(sd => {
+                enemyBullets.push({ x: boss.x, y: boss.y, dir: sd });
+              });
+            }, 400);
+          }
+        } else {
+          // باس معمولی
+          const dirs = boss.phase === 2 ? allDirs : [boss.dir];
+          dirs.forEach(sd => {
+            enemyBullets.push({ x: boss.x, y: boss.y, dir: sd });
+          });
+        }
+      }
+    }
+
+    // ── Raider AI ──
+    if (raider && freezeTimer <= 0) {
+      raider.moveTimer++;
+      raider.shootTimer++;
+      raider.blinkTimer++;
+
+      const raiderSpeed = score >= ELITE_THRESHOLD ? 3 : 5; // هر چند فریم یه قدم
+      if (raider.moveTimer >= raiderSpeed) {
+        raider.moveTimer = 0;
+        const dx = player.x - raider.x;
+        const dy = player.y - raider.y;
+
+        // مستقیم‌ترین مسیر — با چک دیوار
+        let nx = raider.x, ny = raider.y;
+        if (Math.abs(dx) > Math.abs(dy)) {
+          nx += dx > 0 ? 1 : -1;
+        } else if (dy !== 0) {
+          ny += dy > 0 ? 1 : -1;
+        }
+        if (!isWall(nx, ny) && nx >= 0 && nx < COLS && ny >= 0 && ny < ROWS) {
+          raider.x = nx; raider.y = ny;
+        } else {
+          // دیوار جلوش — مسیر عمود رو امتحان کن
+          let ax = raider.x, ay = raider.y;
+          if (Math.abs(dx) > Math.abs(dy)) { ay += dy > 0 ? 1 : (dy < 0 ? -1 : 1); }
+          else                             { ax += dx > 0 ? 1 : (dx < 0 ? -1 : 1); }
+          if (!isWall(ax, ay) && ax >= 0 && ax < COLS && ay >= 0 && ay < ROWS) {
+            raider.x = ax; raider.y = ay;
+          }
+        }
+
+        // برخورد با بازیکن
+        if (raider.x === player.x && raider.y === player.y && player.invincible === 0) {
+          if (player.shieldTimer > 0) {
+            explosions.push({ x: raider.x, y: raider.y, frame: 0, maxFrame: 14 });
+            SFX.playShieldBlock();
+          } else {
+            explosions.push({ x: raider.x, y: raider.y, frame: 0, maxFrame: 22 });
+            SFX.playExplosion();
+            raider = null;
+            hitPlayer();
+            raiderSpawnTimer = 300 + Math.floor(Math.random() * 200);
+          }
+        }
+        // برخورد با متحد
+        if (raider && ally && raider.x === ally.x && raider.y === ally.y) {
+          ally.hp--;
+          explosions.push({ x: raider.x, y: raider.y, frame: 0, maxFrame: 18 });
+          SFX.playHit();
+          if (ally.hp <= 0) { SFX.playExplosion(); ally = null; allyBullets = []; }
+          raider = null;
+          raiderSpawnTimer = 300 + Math.floor(Math.random() * 200);
+        }
+      }
+
+      // تیراندازی سریع
+      if (raider && raider.shootTimer >= 25) {
+        raider.shootTimer = 0;
+        const dx = player.x - raider.x;
+        const dy = player.y - raider.y;
+        let dir = null;
+        if (Math.abs(dx) > Math.abs(dy)) dir = dx > 0 ? 'RIGHT' : 'LEFT';
+        else                              dir = dy > 0 ? 'DOWN'  : 'UP';
+        enemyBullets.push({ x: raider.x, y: raider.y, dir });
+      }
+
+      // اگه raider از صفحه خارج شد
+      if (raider && (raider.x < 0 || raider.x >= COLS || raider.y < 0 || raider.y >= ROWS)) {
+        raider = null;
+        raiderSpawnTimer = 300 + Math.floor(Math.random() * 200);
+      }
+    } else {
+      // شمارش برای spawn بعدی
+      raiderSpawnTimer--;
+      if (raiderSpawnTimer <= 0 && state === 'running' && score >= 5) {
+        spawnRaider();
+        raiderSpawnTimer = 350 + Math.floor(Math.random() * 250);
+      }
+    }
+
+    // ── Ally AI ──
+    if (ally) {
+      ally.moveTimer++;
+      ally.shootTimer++;
+
+      // پیدا کردن نزدیک‌ترین هدف
+      let target = null, minDist = 999;
+      enemies.forEach(e => { const d = Math.abs(e.x-ally.x)+Math.abs(e.y-ally.y); if (d<minDist){minDist=d; target=e;} });
+      if (boss)   { const d=Math.abs(boss.x-ally.x)+Math.abs(boss.y-ally.y); if(d<minDist){minDist=d; target=boss;} }
+      if (raider) { const d=Math.abs(raider.x-ally.x)+Math.abs(raider.y-ally.y); if(d<minDist){minDist=d; target=raider;} }
+
+      // حرکت سریع — هر ۴ فریم یه قدم
+      if (ally.moveTimer >= 4) {
+        ally.moveTimer = 0;
+        if (target) {
+          const dx = target.x - ally.x, dy = target.y - ally.y;
+          // اگه فاصله > ۳ سل، نزدیک‌تر بشه
+          if (minDist > 3) {
+            let nx = ally.x, ny = ally.y;
+            if (Math.abs(dx) > Math.abs(dy)) nx += dx > 0 ? 1 : -1;
+            else                             ny += dy > 0 ? 1 : -1;
+            if (!isWall(nx,ny) && nx>=0 && nx<COLS && ny>=0 && ny<ROWS &&
+                !enemies.some(e=>e.x===nx&&e.y===ny) && !(boss&&boss.x===nx&&boss.y===ny)) {
+              ally.x = nx; ally.y = ny;
+            } else {
+              // مسیر عمود
+              let ax2=ally.x, ay2=ally.y;
+              if (Math.abs(dx)>Math.abs(dy)) ay2 += dy>=0 ? 1 : -1;
+              else                           ax2 += dx>=0 ? 1 : -1;
+              if (!isWall(ax2,ay2) && ax2>=0 && ax2<COLS && ay2>=0 && ay2<ROWS) {
+                ally.x=ax2; ally.y=ay2;
+              }
+            }
+          }
+        }
+      }
+
+      // شلیک به سمت هدف — هر ۲۰ فریم
+      if (ally.shootTimer >= 20 && target) {
+        ally.shootTimer = 0;
+        const dx = target.x - ally.x, dy = target.y - ally.y;
+        let dir = null;
+        if (Math.abs(dx) > Math.abs(dy)) dir = dx > 0 ? 'RIGHT' : 'LEFT';
+        else                              dir = dy > 0 ? 'DOWN'  : 'UP';
+        ally.dir = dir;
+        allyBullets.push({ x: ally.x, y: ally.y, dir });
+        SFX._tone(660, 0.04, 'square', 0.1);
+      }
+
+      // اگه هیچ دشمنی نیست، آروم به سمت بازیکن برو
+      if (!target) {
+        if (ally.moveTimer % 8 === 0) {
+          const dx=player.x-ally.x, dy=player.y-ally.y;
+          if (Math.abs(dx)+Math.abs(dy)>2) {
+            let nx=ally.x, ny=ally.y;
+            if (Math.abs(dx)>Math.abs(dy)) nx+=dx>0?1:-1; else ny+=dy>0?1:-1;
+            if (!isWall(nx,ny)&&nx>=0&&nx<COLS&&ny>=0&&ny<ROWS) { ally.x=nx; ally.y=ny; }
+          }
+        }
+      }
+    }
+
+    // ── Ally bullets move ──
+    if (frameCount % 2 === 0) {
+      allyBullets = allyBullets.filter(b => {
+        const d = DIR[b.dir];
+        b.x += d.x; b.y += d.y;
+        if (b.x<0||b.x>=COLS||b.y<0||b.y>=ROWS) return false;
+        if (isWall(b.x,b.y)) return false;
+
+        // برخورد با دشمن
+        const ei = enemies.findIndex(e=>e.x===b.x&&e.y===b.y);
+        if (ei !== -1) {
+          const e = enemies[ei];
+          if (e.shieldTimer>0) { e.shieldTimer=0; explosions.push({x:b.x,y:b.y,frame:0,maxFrame:10}); return false; }
+          e.hp--;
+          if (e.hp<=0&&e.level===2) { e.level=1; e.hp=1; explosions.push({x:b.x,y:b.y,frame:0,maxFrame:8}); SFX.playExplosion(); return false; }
+          if (e.hp<=0) {
+            explosions.push({x:b.x,y:b.y,frame:0,maxFrame:18}); SFX.playExplosion();
+            const mult=registerKill(b.x,b.y);
+            score+=mult; killsSinceBoss++;
+            if (!airstrikeActive){airstrikeKills++;if(airstrikeKills>=AIRSTRIKE_KILLS_NEEDED&&!airstrikeReady)airstrikeReady=true;updateAirstrikeUI();}
+            if(score>best){best=score;localStorage.setItem('tank_best',best);}
+            flashFrames=6; updateUI();
+            spawnInterval=Math.max(40,120-Math.floor(score/3)*10);
+            enemies.splice(ei,1);
+          } else { explosions.push({x:b.x,y:b.y,frame:0,maxFrame:8}); }
+          return false;
+        }
+
+        // برخورد با باس
+        if (boss&&b.x===boss.x&&b.y===boss.y) {
+          if (boss.shieldActive>0){boss.shieldActive=0;explosions.push({x:b.x,y:b.y,frame:0,maxFrame:10});return false;}
+          boss.hp--;
+          explosions.push({x:b.x,y:b.y,frame:0,maxFrame:boss.hp<=0?28:10});
+          if (boss.hp<=0){
+            bossKills++;killsSinceBoss=0;score+=5;
+            if(score>best){best=score;localStorage.setItem('tank_best',best);}
+            flashFrames=16;updateUI();SFX.playBossExplosion();boss=null;
+          } else SFX.playExplosion();
+          return false;
+        }
+
+        // برخورد با raider
+        if (raider&&b.x===raider.x&&b.y===raider.y) {
+          raider.hp--;
+          if (raider.hp<=0){
+            explosions.push({x:b.x,y:b.y,frame:0,maxFrame:24}); SFX.playExplosion();
+            score+=2;
+            if(!ally){ allyKillProgress=Math.min(5,allyKillProgress+2); updateAllyUI(); }
+            if(!airstrikeActive){airstrikeKills+=2;if(airstrikeKills>=AIRSTRIKE_KILLS_NEEDED&&!airstrikeReady)airstrikeReady=true;updateAirstrikeUI();}
+            if(score>best){best=score;localStorage.setItem('tank_best',best);}
+            flashFrames=12;updateUI();
+            raider=null; raiderSpawnTimer=350+Math.floor(Math.random()*200);
+            updateAllyUI();
+          } else explosions.push({x:b.x,y:b.y,frame:0,maxFrame:10});
+          return false;
+        }
+        return true;
+      });
+    }
+
+    // ── راکت خودکار بازیکن در لول ۴ ──
+    if (playerLevel === 4 && state === 'running') {
+      playerMissileTimer++;
+      if (playerMissileTimer >= PLAYER_MISSILE_INTERVAL) {
+        let target = null, minDist = Infinity;
+        enemies.forEach(e => {
+          const d = (e.x - player.x) ** 2 + (e.y - player.y) ** 2;
+          if (d < minDist) { minDist = d; target = e; }
+        });
+        if (raider) {
+          const d = (raider.x - player.x) ** 2 + (raider.y - player.y) ** 2;
+          if (d < minDist) { minDist = d; target = raider; }
+        }
+        if (boss) {
+          const d = (boss.x - player.x) ** 2 + (boss.y - player.y) ** 2;
+          if (d < minDist) { minDist = d; target = boss; }
+        }
+        if (target) {
+          playerMissileTimer = 0;
+          const sx = player.x * CELL + CELL / 2;
+          const sy = player.y * CELL + CELL / 2;
+          const tx2 = target.x * CELL + CELL / 2;
+          const ty2 = target.y * CELL + CELL / 2;
+          const initAngle = Math.atan2(ty2 - sy, tx2 - sx);
+          homingMissiles.push({ x: sx, y: sy, angle: initAngle, target, life: 240 });
+          SFX._tone(700, 0.05, 'sawtooth', 0.12);
+          SFX._noise(0.04, 0.06);
+        }
+      }
+    } else {
+      playerMissileTimer = 0;
+    }
+
+    // ── Turret logic: target acquisition + firing ──
+    if (turrets.length > 0) {
+      turrets.forEach(t => {
+        t.shootTimer++;
+        if (t.shootTimer < TURRET_FIRE_INTERVAL) return;
+
+        // نزدیک‌ترین هدف رو پیدا کن (دشمن معمولی، رایدر یا باس)
+        let target = null, minDist = Infinity;
+        enemies.forEach(e => {
+          const d = (e.x - t.x) ** 2 + (e.y - t.y) ** 2;
+          if (d < minDist) { minDist = d; target = e; }
+        });
+        if (raider) {
+          const d = (raider.x - t.x) ** 2 + (raider.y - t.y) ** 2;
+          if (d < minDist) { minDist = d; target = raider; }
+        }
+        if (boss) {
+          const d = (boss.x - t.x) ** 2 + (boss.y - t.y) ** 2;
+          if (d < minDist) { minDist = d; target = boss; }
+        }
+        if (!target) return;
+
+        t.shootTimer = 0;
+        const sx = t.x * CELL + CELL / 2;
+        const sy = t.y * CELL + CELL / 2;
+        const tx2 = target.x * CELL + CELL / 2;
+        const ty2 = target.y * CELL + CELL / 2;
+        const initAngle = Math.atan2(ty2 - sy, tx2 - sx);
+        homingMissiles.push({
+          x: sx, y: sy,
+          angle: initAngle,
+          target,
+          life: 240,
+        });
+        SFX._tone(700, 0.05, 'sawtooth', 0.12);
+        SFX._noise(0.04, 0.06);
+      });
+    }
+
+    // ── Homing missile movement + collision ──
+    if (homingMissiles.length > 0) {
+      homingMissiles = homingMissiles.filter(m => {
+        m.life--;
+        if (m.life <= 0) return false;
+
+        // اگه هدف از بین رفته باشه، نزدیک‌ترین هدف جدید رو انتخاب کن
+        const targetGone =
+          (m.target.hp !== undefined && m.target.hp <= 0) ||
+          (!enemies.includes(m.target) && m.target !== raider && m.target !== boss);
+        if (targetGone) {
+          let nt = null, minD = Infinity;
+          enemies.forEach(e => { const d=(e.x*CELL-m.x)**2+(e.y*CELL-m.y)**2; if(d<minD){minD=d; nt=e;} });
+          if (raider) { const d=(raider.x*CELL-m.x)**2+(raider.y*CELL-m.y)**2; if(d<minD){minD=d; nt=raider;} }
+          if (boss)   { const d=(boss.x*CELL-m.x)**2+(boss.y*CELL-m.y)**2; if(d<minD){minD=d; nt=boss;} }
+          if (!nt) return false; // هیچ هدفی نمونده، راکت محو می‌شه
+          m.target = nt;
+        }
+
+        // چرخش تدریجی به سمت هدف (حرارت‌یاب)
+        const tcx = m.target.x * CELL + CELL / 2;
+        const tcy = m.target.y * CELL + CELL / 2;
+        const desiredAngle = Math.atan2(tcy - m.y, tcx - m.x);
+        let diff = desiredAngle - m.angle;
+        while (diff > Math.PI)  diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        const turnAmt = Math.max(-MISSILE_TURN, Math.min(MISSILE_TURN, diff));
+        m.angle += turnAmt;
+
+        m.x += Math.cos(m.angle) * MISSILE_SPEED;
+        m.y += Math.sin(m.angle) * MISSILE_SPEED;
+
+        if (m.x < -10 || m.x > CANVAS_W + 10 || m.y < -10 || m.y > CANVAS_H + 10) return false;
+
+        // برخورد با دیوار
+        const wcx = Math.floor(m.x / CELL), wcy = Math.floor(m.y / CELL);
+        if (isWall(wcx, wcy)) {
+          explosions.push({ x: wcx, y: wcy, frame: 0, maxFrame: 10 });
+          return false;
+        }
+
+        // برخورد با هدف (شعاع برخورد کوچک)
+        const hitR = CELL * 0.5;
+        const ddx = tcx - m.x, ddy = tcy - m.y;
+        if (ddx * ddx + ddy * ddy <= hitR * hitR) {
+          const tgt = m.target;
+          if (tgt === boss && boss) {
+            if (boss.shieldActive > 0) {
+              explosions.push({ x: boss.x, y: boss.y, frame: 0, maxFrame: 10 });
+              SFX.playShieldBlock();
+              return false;
+            }
+            boss.hp--;
+            explosions.push({ x: boss.x, y: boss.y, frame: 0, maxFrame: boss.hp <= 0 ? 28 : 10 });
+            if (boss.hp <= 0) {
+              bossKills++; killsSinceBoss = 0; score += 5; statBossKilled++;
+              if (score > best) { best = score; localStorage.setItem('tank_best', best); }
+              flashFrames = 16; updateUI(); SFX.playBossExplosion(); boss = null;
+            } else SFX.playExplosion();
+          } else if (tgt === raider && raider) {
+            raider.hp--;
+            if (raider.hp <= 0) {
+              explosions.push({ x: raider.x, y: raider.y, frame: 0, maxFrame: 24 });
+              SFX.playExplosion();
+              score += 2;
+              if (!ally) { allyKillProgress = Math.min(5, allyKillProgress + 2); updateAllyUI(); }
+              if (!airstrikeActive) { airstrikeKills += 2; if (airstrikeKills >= AIRSTRIKE_KILLS_NEEDED && !airstrikeReady) airstrikeReady = true; updateAirstrikeUI(); }
+              if (score > best) { best = score; localStorage.setItem('tank_best', best); }
+              flashFrames = 12; updateUI();
+              raider = null; raiderSpawnTimer = 350 + Math.floor(Math.random() * 200);
+            } else {
+              explosions.push({ x: raider.x, y: raider.y, frame: 0, maxFrame: 10 });
+              SFX.playHit();
+            }
+          } else {
+            // دشمن معمولی
+            const ei = enemies.indexOf(tgt);
+            if (ei !== -1) {
+              const e = enemies[ei];
+              if (e.shieldTimer > 0) {
+                e.shieldTimer = 0;
+                explosions.push({ x: e.x, y: e.y, frame: 0, maxFrame: 12 });
+                SFX.playShieldBlock();
+                return false;
+              }
+              e.hp--;
+              if (e.hp <= 0 && e.level === 2) {
+                e.level = 1; e.hp = 1;
+                explosions.push({ x: e.x, y: e.y, frame: 0, maxFrame: 8 });
+                SFX.playExplosion();
+              } else if (e.hp <= 0) {
+                explosions.push({ x: e.x, y: e.y, frame: 0, maxFrame: 18 });
+                SFX.playExplosion();
+                enemies.splice(ei, 1);
+                const mult = registerKill(e.x, e.y);
+                score += mult;
+                killsSinceBoss++;
+                if (!airstrikeActive) {
+                  airstrikeKills++;
+                  if (airstrikeKills >= AIRSTRIKE_KILLS_NEEDED && !airstrikeReady) airstrikeReady = true;
+                  updateAirstrikeUI();
+                }
+                if (score > best) { best = score; localStorage.setItem('tank_best', best); }
+                flashFrames = 8; updateUI();
+                spawnInterval = Math.max(40, 120 - Math.floor(score / 3) * 10);
+              } else {
+                explosions.push({ x: e.x, y: e.y, frame: 0, maxFrame: 8 });
+              }
+            }
+          }
+          return false; // راکت در برخورد منهدم می‌شه
+        }
+        return true;
+      });
+    }
+
+    // ── Mine logic ──
+    mines.forEach(m => {
+      if (!m.armed) {
+        m.timer--;
+        if (m.timer <= 0) m.armed = true;
+      } else {
+        // بررسی تماس با بازیکن
+        if (m.x === player.x && m.y === player.y) {
+          triggerMine(m);
+          mines = mines.filter(mn => mn !== m);
+        }
+      }
+    });
+
+    function triggerMine(m) {
+      explosions.push({ x: m.x, y: m.y, frame: 0, maxFrame: 30 });
+      SFX.playExplosion();
+      if (player.shieldTimer > 0) {
+        SFX.playShieldBlock();
+      } else if (Math.abs(m.x - player.x) <= 1 && Math.abs(m.y - player.y) <= 1) {
+        hitPlayer();
+      }
+      // از بین بردن دشمنان اطراف
+      enemies = enemies.filter(e => {
+        if (Math.abs(e.x - m.x) <= 1 && Math.abs(e.y - m.y) <= 1) {
+          explosions.push({ x: e.x, y: e.y, frame: 0, maxFrame: 14 });
+          const mult = registerKill(e.x, e.y);
+          score += mult;
+          return false;
+        }
+        return true;
+      });
+    }
+
+    // bullet hits mine
+    bullets = bullets.filter(b => {
+      const mi = mines.findIndex(m => m.x === b.x && m.y === b.y && m.armed);
+      if (mi !== -1) {
+        triggerMine(mines[mi]);
+        mines.splice(mi, 1);
+        return false;
+      }
+      return true;
+    });
+
+    // ── Combo timer ──
+    if (comboTimer > 0) {
+      comboTimer--;
+      if (comboTimer <= 0) comboCount = 0;
+    }
+    comboPopups = comboPopups.filter(p => {
+      p.y += p.vy; p.alpha -= 0.02;
+      return p.alpha > 0;
+    });
+
+    // boss spawn check
+    if (!boss && killsSinceBoss >= BOSS_TRIGGER) {
+      spawnBoss();
+    }
+
+    // advance airdrops + check pickup
+    airdrops = airdrops.filter(a => {
+      a.pulse++;
+      a.lifeTime--;
+      // player picks up
+      if (a.x === player.x && a.y === player.y) {
+        player.shieldTimer = SHIELD_DURATION;
+        SFX.playShield();
+        return false;
+      }
+      // enemy picks up shield
+      const ei = enemies.findIndex(e => e.x === a.x && e.y === a.y);
+      if (ei !== -1) {
+        enemies[ei].shieldTimer = SHIELD_DURATION;
+        return false;
+      }
+      return a.lifeTime > 0;
+    });
+
+    // advance stars + check pickup
+    stars = stars.filter(s => {
+      s.pulse++;
+      s.lifeTime--;
+      // player picks up
+      if (s.x === player.x && s.y === player.y && playerLevel < 4) {
+        playerLevel++;
+        SFX.playLevelUp();
+        return false;
+      }
+      // enemy picks up level-up (max level 2 for enemies)
+      const ei = enemies.findIndex(e => e.x === s.x && e.y === s.y);
+      if (ei !== -1 && enemies[ei].level < 2) {
+        enemies[ei].level = 2;
+        enemies[ei].hp    = 1; // still 1 hp but needs 2 hits now
+        return false;
+      }
+      return s.lifeTime > 0;
+    });
+
+    // enemy shield / invincibility countdown
+    enemies.forEach(e => {
+      if (e.shieldTimer > 0) e.shieldTimer--;
+    });
+
+    // spawn airdrop randomly (~every 8-12 sec, max 1 on field)
+    if (airdrops.length === 0 && frameCount % (Math.floor(Math.random() * 80) + 160) === 0) {
+      spawnAirdrop();
+    }
+
+    // spawn star (~every 10-15 sec, only if player is below max level)
+    if (playerLevel < 4 && stars.length === 0 && frameCount > 60 &&
+        frameCount % (Math.floor(Math.random() * 100) + 200) === 0) {
+      spawnStar();
+    }
+
+    // spawn enemies
+    if (frameCount % spawnInterval === 0) {
+      const maxEnemies = Math.min(8, 3 + Math.floor(score / 4));
+      if (enemies.length < maxEnemies) spawnEnemy();
+    }
+
+    // advance laser beams
+    laserBeams = laserBeams.filter(lb => { lb.frame++; return lb.frame < lb.maxFrame; });
+
+    // advance explosions
+    explosions = explosions.filter(e => { e.frame++; return e.frame < e.maxFrame; });
+
+    // player invincibility countdown
+    if (player.invincible > 0) player.invincible--;
+    // shield countdown
+    if (player.shieldTimer > 0) player.shieldTimer--;
+
+    draw();
+  }
+
+  function hitPlayer() {
+    // downgrade one level before losing a life
+    if (playerLevel === 4) {
+      playerLevel = 3;
+      player.invincible = 80;
+      SFX.playHit();
+      return;
+    }
+    if (playerLevel === 3) {
+      playerLevel = 2;
+      player.invincible = 80;
+      SFX.playHit();
+      return;
+    }
+    if (playerLevel === 2) {
+      playerLevel = 1;
+      stars = [];
+      player.invincible = 80;
+      SFX.playHit();
+      return;
+    }
+    lives--;
+    updateUI();
+    SFX.playHit();
+    if (lives <= 0) {
+      triggerGameOver();
+    } else {
+      player.invincible = 80;
+    }
+  }
+
+  function triggerGameOver() {
+    state = 'over';
+    clearInterval(loopTimer);
+    loopTimer = null;
+    deathAnim = 1;
+    placingTurret = false;
+    updateTurretUI();
+    document.getElementById('freeze-overlay').classList.remove('active');
+    SFX.playDeath();
+
+    // fade out anim
+    const da = setInterval(() => {
+      deathAnim++;
+      draw();
+      if (deathAnim >= 30) {
+        clearInterval(da);
+        showGameOver();
+      }
+    }, 40);
+  }
+
+  function showGameOver() {
+    const el = document.getElementById('goScore');
+    el.innerHTML = 'SCORE <b>' + toBig(score) + '</b> &nbsp; BEST <b>' + toBig(best) + '</b>';
+    const acc = statShotsFired > 0 ? Math.round(statShotsHit / statShotsFired * 100) : 0;
+    document.getElementById('goStats').innerHTML =
+      `KILLS &nbsp; <b>${toBig(statTotalKills)}</b> &nbsp;|&nbsp; ` +
+      `ACCURACY &nbsp; <b>${toBig(acc)}%</b><br>` +
+      `MAX COMBO &nbsp; <b>${toBig(statMaxCombo)}x</b> &nbsp;|&nbsp; ` +
+      `BOSSES &nbsp; <b>${toBig(statBossKilled)}</b>`;
+    document.getElementById('gameOverScreen').classList.remove('hidden');
+  }
+
+  /* ── input ── */
+  let firePressed = false;
+
+  function tryMove(newDir) {
+    if (state !== 'running') return;
+    if (player.dir === newDir) {
+      const d = DIR[newDir];
+      const nx = player.x + d.x;
+      const ny = player.y + d.y;
+      if (nx >= 0 && nx < COLS && ny >= 0 && ny < ROWS && !isWall(nx, ny)) {
+        player.x = nx;
+        player.y = ny;
+        SFX.playMove();
+      }
+    } else {
+      player.dir = newDir;
+      SFX.playTurn();
+    }
+  }
+
+  const keyMap = {
+    ArrowUp:    () => tryMove('UP'),
+    ArrowDown:  () => tryMove('DOWN'),
+    ArrowLeft:  () => tryMove('LEFT'),
+    ArrowRight: () => tryMove('RIGHT'),
+    w: () => tryMove('UP'),
+    s: () => tryMove('DOWN'),
+    a: () => tryMove('LEFT'),
+    d: () => tryMove('RIGHT'),
+  };
+
+  function fireLaser() {
+    if (state !== 'running') return;
+    if (laserBeams.length >= (playerLevel >= 3 ? 3 : 1)) return;
+
+    if (playerLevel >= 3) SFX.playTripleLaser();
+    else SFX.playLaser();
+    statShotsFired++;
+
+    const d = DIR[player.dir];
+
+    // helper: trace one laser line offset perpendicularly
+    function traceLaser(offX, offY) {
+      const hits = [];
+      let cx2 = player.x + d.x + offX;
+      let cy2 = player.y + d.y + offY;
+      let endX = player.x + offX, endY = player.y + offY;
+
+      while (cx2 >= 0 && cx2 < COLS && cy2 >= 0 && cy2 < ROWS) {
+        if (isWall(cx2, cy2)) break; // دیوار لیزر رو متوقف می‌کنه
+        endX = cx2; endY = cy2;
+        const ei = enemies.findIndex(e => e.x === cx2 && e.y === cy2);
+        if (ei !== -1) hits.push({ type: 'enemy', idx: ei });
+        if (boss   && boss.x   === cx2 && boss.y   === cy2) hits.push({ type: 'boss' });
+        if (raider && raider.x === cx2 && raider.y === cy2) hits.push({ type: 'raider' });
+        cx2 += d.x;
+        cy2 += d.y;
+      }
+
+      // damage
+      hits.reverse().forEach(h => {
+        if (h.type === 'raider' && raider) {
+          raider.hp--;
+          if (raider.hp <= 0) {
+            explosions.push({ x: raider.x, y: raider.y, frame: 0, maxFrame: 24 });
+            SFX.playExplosion();
+            score += 2;
+            if (!airstrikeActive) {
+              airstrikeKills += 2;
+              if (airstrikeKills >= AIRSTRIKE_KILLS_NEEDED && !airstrikeReady) airstrikeReady = true;
+              updateAirstrikeUI();
+            }
+            if (score > best) { best = score; localStorage.setItem('tank_best', best); }
+            flashFrames = 12; updateUI();
+            raider = null;
+            raiderSpawnTimer = 350 + Math.floor(Math.random() * 200);
+          } else {
+            explosions.push({ x: raider.x, y: raider.y, frame: 0, maxFrame: 10 });
+          }
+          return;
+        }
+
+        if (h.type === 'boss' && boss) {
+          if (boss.shieldActive > 0) {
+            explosions.push({ x: boss.x, y: boss.y, frame: 0, maxFrame: 10 });
+            SFX.playShieldBlock();
+            return;
+          }
+          boss.hp--;
+          explosions.push({ x: boss.x, y: boss.y, frame: 0, maxFrame: boss.hp <= 0 ? 28 : 10 });
+          if (boss.hp <= 0) {
+            bossKills++; killsSinceBoss = 0; score += 5;
+            if (score > best) { best = score; localStorage.setItem('tank_best', best); }
+            flashFrames = 16; updateUI(); boss = null;
+            SFX.playBossExplosion();
+          } else {
+            SFX.playExplosion();
+          }
+          return;
+        }
+        const hi = h.idx;
+        if (hi === undefined) return;
+        const enemy = enemies[hi];
+        if (!enemy) return;
+        // shield absorbs laser
+        if (enemy.shieldTimer > 0) {
+          enemy.shieldTimer = 0;
+          explosions.push({ x: enemy.x, y: enemy.y, frame: 0, maxFrame: 12 });
+          SFX.playShieldBlock();
+          return;
+        }
+        enemy.hp--;
+        // level 2 enemy: downgrade to level 1 on first kill
+        if (enemy.hp <= 0 && enemy.level === 2) {
+          enemy.level = 1;
+          enemy.hp    = 1;
+          explosions.push({ x: enemy.x, y: enemy.y, frame: 0, maxFrame: 8 });
+          SFX.playExplosion();
+          return;
+        }
+        if (enemy.hp <= 0) {
+          explosions.push({ x: enemy.x, y: enemy.y, frame: 0, maxFrame: 18 });
+          SFX.playExplosion();
+          const mult = registerKill(enemy.x, enemy.y);
+          score += mult; killsSinceBoss++;
+          if (!airstrikeActive) {
+            airstrikeKills++;
+            if (airstrikeKills >= AIRSTRIKE_KILLS_NEEDED && !airstrikeReady) airstrikeReady = true;
+            updateAirstrikeUI();
+          }
+          if (score > best) { best = score; localStorage.setItem('tank_best', best); }
+          flashFrames = 6; updateUI();
+          spawnInterval = Math.max(40, 120 - Math.floor(score / 3) * 10);
+          enemies.splice(hi, 1);
+        } else {
+          explosions.push({ x: enemy.x, y: enemy.y, frame: 0, maxFrame: 8 });
+        }
+      });
+
+      // beam visual — pixel offset for side beams
+      const pxOff = offX * CELL + offY * CELL * (d.x === 0 ? 1 : 0); // lateral pixel shift
+      const sideOffPx = offX * CELL + offY * CELL;
+      // lateral pixel: for UP/DOWN beams offX shifts left/right pixel-wise
+      const latX = offX * CELL;
+      const latY = offY * CELL;
+      laserBeams.push({
+        x1: player.x * CELL + CELL/2 + d.x * CELL * 0.5 + latX,
+        y1: player.y * CELL + CELL/2 + d.y * CELL * 0.5 + latY,
+        x2: endX     * CELL + CELL/2 + d.x * CELL * 0.5 + latX,
+        y2: endY     * CELL + CELL/2 + d.y * CELL * 0.5 + latY,
+        dir: player.dir,
+        frame: 0,
+        maxFrame: 8,
+        side: offX !== 0 || offY !== 0,
+      });
+    }
+
+    // centre laser (always)
+    traceLaser(0, 0);
+
+    // level 3+: two side lasers perpendicular to direction
+    if (playerLevel >= 3) {
+      // perpendicular offset: if moving UP/DOWN, side beams shift LEFT/RIGHT (offX=±1, offY=0)
+      // if moving LEFT/RIGHT, side beams shift UP/DOWN (offX=0, offY=±1)
+      const perpX = d.y !== 0 ? 1 : 0;  // if vertical motion, offset horizontally
+      const perpY = d.x !== 0 ? 1 : 0;  // if horizontal motion, offset vertically
+      traceLaser( perpX,  perpY);
+      traceLaser(-perpX, -perpY);
+    }
+  }
+
+  function fireBullet() {
+    if (state !== 'running') return;
+    if (playerLevel >= 2) { fireLaser(); return; }
+    // max 3 player bullets on screen
+    if (bullets.length >= 3) return;
+    bullets.push({ x: player.x, y: player.y, dir: player.dir });
+    statShotsFired++;
+    SFX.playShoot();
+  }
+
+  // ── سیستم نگه داشتن کلید برای حرکت مداوم ──
+  const heldKeys = new Set();
+  let moveRepeatTimer = null;
+
+  function startMoveRepeat() {
+    if (moveRepeatTimer) return;
+    moveRepeatTimer = setInterval(() => {
+      if (state !== 'running') return;
+      const order = ['UP','DOWN','LEFT','RIGHT'];
+      const keyMap2 = { UP:['ArrowUp','w'], DOWN:['ArrowDown','s'], LEFT:['ArrowLeft','a'], RIGHT:['ArrowRight','d'] };
+      for (const dir of order) {
+        if (keyMap2[dir].some(k => heldKeys.has(k))) { tryMove(dir); break; }
+      }
+    }, 120);
+  }
+
+  function stopMoveRepeat() {
+    if (moveRepeatTimer) { clearInterval(moveRepeatTimer); moveRepeatTimer = null; }
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === ' ') {
+      e.preventDefault();
+      if (state === 'start') return startGame();
+      if (state === 'running') { fireBullet(); return; }
+      if (state === 'paused')  { togglePause(); return; }
+    }
+    if (e.key === 'r' || e.key === 'R') { e.preventDefault(); activateAirstrike(); return; }
+    if (e.key === 't' || e.key === 'T') { e.preventDefault(); callAlly(); return; }
+    if (e.key === 'y' || e.key === 'Y') { e.preventDefault(); togglePlaceTurret(); return; }
+    if (e.key === 'f' || e.key === 'F') { e.preventDefault(); activateFreeze(); return; }
+    if (e.key === 'Escape') {
+      if (state === 'running' || state === 'paused') return togglePause();
+    }
+    const moveKeys = ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d'];
+    if (moveKeys.includes(e.key)) {
+      e.preventDefault();
+      if (!heldKeys.has(e.key)) {
+        heldKeys.add(e.key);
+        const fn = keyMap[e.key] || keyMap[e.key.toLowerCase()];
+        if (fn) fn();
+        SFX.startEngine();
+        startMoveRepeat();
+      }
+    }
+  });
+
+  document.addEventListener('keyup', e => {
+    heldKeys.delete(e.key);
+    if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d'].some(k => heldKeys.has(k))) {
+      stopMoveRepeat();
+      SFX.stopEngine();
+    }
+  });
+
+  // ── Joystick لمسی ──
+  (function() {
+    const base  = document.getElementById('joystick-base');
+    const knob  = document.getElementById('joystick-knob');
+    const RADIUS = 35;
+    const DEAD   = 10;
+    let touchId  = null;
+    let baseRect = null;
+    let joyDir   = null;
+    let joyTimer = null;
+
+    function getDir(dx, dy) {
+      if (Math.sqrt(dx*dx+dy*dy) < DEAD) return null;
+      return Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'RIGHT' : 'LEFT') : (dy > 0 ? 'DOWN' : 'UP');
+    }
+
+    function setKnob(dx, dy) {
+      const dist = Math.min(RADIUS, Math.sqrt(dx*dx+dy*dy));
+      const ang  = Math.atan2(dy, dx);
+      knob.style.transform = `translate(calc(-50% + ${Math.cos(ang)*dist}px), calc(-50% + ${Math.sin(ang)*dist}px))`;
+    }
+
+    function resetKnob() {
+      knob.style.transform = 'translate(-50%, -50%)';
+      knob.classList.remove('active');
+      if (joyTimer) { clearInterval(joyTimer); joyTimer = null; }
+      joyDir = null;
+      SFX.stopEngine();
+    }
+
+    function applyDir(d) {
+      if (d === joyDir) return;
+      joyDir = d;
+      if (joyTimer) { clearInterval(joyTimer); joyTimer = null; }
+      if (!d) { SFX.stopEngine(); return; }
+      knob.classList.add('active');
+      if (state === 'start') { startGame(); return; }
+      if (state !== 'running') return;
+      SFX.startEngine();
+      tryMove(d);
+      joyTimer = setInterval(() => {
+        if (state !== 'running' || !joyDir) return;
+        tryMove(joyDir);
+      }, 110);
+    }
+
+    function handlePos(clientX, clientY) {
+      const cx = baseRect.left + baseRect.width  / 2;
+      const cy = baseRect.top  + baseRect.height / 2;
+      const dx = clientX - cx, dy = clientY - cy;
+      setKnob(dx, dy);
+      applyDir(getDir(dx, dy));
+    }
+
+    base.addEventListener('touchstart', e => {
+      e.preventDefault();
+      if (touchId !== null) return;
+      const t = e.changedTouches[0];
+      touchId  = t.identifier;
+      baseRect = base.getBoundingClientRect();
+      knob.classList.add('active');
+      handlePos(t.clientX, t.clientY);
+    }, { passive: false });
+
+    base.addEventListener('touchmove', e => {
+      e.preventDefault();
+      const t = [...e.changedTouches].find(t => t.identifier === touchId);
+      if (t) handlePos(t.clientX, t.clientY);
+    }, { passive: false });
+
+    base.addEventListener('touchend',   e => { if ([...e.changedTouches].find(t=>t.identifier===touchId)) { touchId=null; resetKnob(); } }, { passive:false });
+    base.addEventListener('touchcancel',e => { touchId=null; resetKnob(); }, { passive:false });
+
+    // موس برای تست دسکتاپ
+    let md = false;
+    base.addEventListener('mousedown', e => {
+      md=true; baseRect=base.getBoundingClientRect(); knob.classList.add('active'); handlePos(e.clientX, e.clientY);
+    });
+    document.addEventListener('mousemove', e => { if(md) handlePos(e.clientX, e.clientY); });
+    document.addEventListener('mouseup',   () => { if(md) { md=false; resetKnob(); } });
+  })();
+
+  // fire button
+  const fireBtn = document.getElementById('fire-btn');
+  fireBtn.addEventListener('touchstart', e => { e.preventDefault(); fireBullet(); }, { passive: false });
+  fireBtn.addEventListener('click', fireBullet);
+
+  // radio/airstrike button
+  const radioBtn = document.getElementById('radio-slot');
+  radioBtn.addEventListener('touchstart', e => { e.preventDefault(); activateAirstrike(); }, { passive: false });
+  radioBtn.addEventListener('click', activateAirstrike);
+
+  // ally call button
+  const allyBtn = document.getElementById('ally-slot');
+  allyBtn.addEventListener('touchstart', e => { e.preventDefault(); callAlly(); }, { passive: false });
+  allyBtn.addEventListener('click', callAlly);
+
+  // turret place button
+  const turretBtn = document.getElementById('turret-slot');
+  turretBtn.addEventListener('touchstart', e => { e.preventDefault(); togglePlaceTurret(); }, { passive: false });
+  turretBtn.addEventListener('click', togglePlaceTurret);
+
+  // freeze button
+  const freezeBtn = document.getElementById('freeze-slot');
+  freezeBtn.addEventListener('touchstart', e => { e.preventDefault(); activateFreeze(); }, { passive: false });
+  freezeBtn.addEventListener('click', activateFreeze);
+
+  /* ── screen management ── */
+  function startGame() {
+    ['startScreen','gameOverScreen','pauseScreen'].forEach(id =>
+      document.getElementById(id).classList.add('hidden'));
+    initGame();
+    state = 'running';
+    loopTimer = setInterval(step, 50); // 20 fps
+    SFX.playStart();
+    draw();
+  }
+
+  function togglePause() {
+    if (state === 'running') {
+      state = 'paused';
+      clearInterval(loopTimer); loopTimer = null;
+      placingTurret = false;
+      updateTurretUI();
+      updateFreezeUI();
+      document.getElementById('pauseScreen').classList.remove('hidden');
+      SFX.playPause();
+    } else if (state === 'paused') {
+      state = 'running';
+      document.getElementById('pauseScreen').classList.add('hidden');
+      loopTimer = setInterval(step, 50);
+      SFX.playResume();
+      updateFreezeUI();
+    }
+  }
+
+  document.getElementById('btnStart').addEventListener('click', startGame);
+  document.getElementById('btnRestart').addEventListener('click', startGame);
+
+  // touch swipe on canvas to rotate
+  let tx0, ty0;
+
+  function clientToCell(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = CANVAS_W / rect.width;
+    const scaleY = CANVAS_H / rect.height;
+    const px = (clientX - rect.left) * scaleX;
+    const py = (clientY - rect.top)  * scaleY;
+    return { cx: Math.floor(px / CELL), cy: Math.floor(py / CELL) };
+  }
+
+  canvas.addEventListener('touchstart', e => { tx0 = e.touches[0].clientX; ty0 = e.touches[0].clientY; }, { passive: true });
+  canvas.addEventListener('touchend', e => {
+    if (tx0 == null) return;
+    const dx = e.changedTouches[0].clientX - tx0;
+    const dy = e.changedTouches[0].clientY - ty0;
+    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) {
+      if (placingTurret) {
+        const { cx, cy } = clientToCell(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+        placeTurretAt(cx, cy);
+        tx0 = ty0 = null;
+        return;
+      }
+      fireBullet();
+      return;
+    }
+    if (state !== 'running') return;
+    if (Math.abs(dx) > Math.abs(dy)) player.dir = dx > 0 ? 'RIGHT' : 'LEFT';
+    else                              player.dir = dy > 0 ? 'DOWN'  : 'UP';
+    tx0 = ty0 = null;
+  }, { passive: true });
+
+  // desktop click on canvas: place turret if armed
+  canvas.addEventListener('click', e => {
+    if (!placingTurret) return;
+    const { cx, cy } = clientToCell(e.clientX, e.clientY);
+    placeTurretAt(cx, cy);
+  });
+
+  /* ── init ── */
+  updateUI();
+  initGame();
+  draw();
+
+  // idle animation on start screen
+  const idleAnim = setInterval(() => {
+    if (state === 'start') { frameCount++; draw(); }
+    else clearInterval(idleAnim);
+  }, 50);
+
+})();
+</script>
+
+</body>
+</html>
